@@ -41,7 +41,7 @@
 - The earlier "4–6 s median error" figure used both teams' real same-round positions. It is a detection check, not a forecast, and must not be quoted as prediction accuracy.
 
 **Next**
-1. Finish fold F2. Run `gate/analyze.py`: series-bootstrap CIs, calibration deciles, coverage tiers, abstention check, failure patterns. Write `docs/VALIDATION.md`.
+1. DONE: validation finished, see docs/VALIDATION.md (CONDITIONAL GO: +1.5% log-loss skill over opponent history, CI 1.3–1.7%, 435 unseen series). Follow-ups: relax the abstention rule (withholds 64% of seconds), weaken or hide estimates after 40 s.
 2. Local GRID packs for Cloud9's top 6 opponents × 2 maps are built (12 packs, gitignored). Check them in the app.
 3. UI:
    - multiple routes per plan
