@@ -42,7 +42,7 @@
 
 **Next**
 1. Finish fold F2. Run `gate/analyze.py`: series-bootstrap CIs, calibration deciles, coverage tiers, abstention check, failure patterns. Write `docs/VALIDATION.md`.
-2. Finish the local GRID packs for Cloud9's opponents (`dryrun packs`; the build was interrupted by the break).
+2. Local GRID packs for Cloud9's top 6 opponents × 2 maps are built (12 packs, gitignored). Check them in the app.
 3. UI:
    - multiple routes per plan
    - drag, move and delete waypoints
