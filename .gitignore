@@ -1,0 +1,19 @@
+# --- Licensed GRID hackathon data: must never be committed (see docs/DATA_POLICY.md) ---
+stl-hackathon-2026-grid-starter/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+*.pkl
+# Packs built from GRID data are restricted derived data
+web/public/packs/local/
+.cache/
+# --- tooling ---
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dry Run</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span class="logo">◇</span> Dry Run <span class="tag">rehearse the execute against their real rounds</span></div>
+    <div class="controls">
+      <span id="mode" class="chip"></span>
+      <label>Opponent · map <select id="pack"></select></label>
+      <label>Pace <select id="speed"><option value="540">Run 5.4 m/s</option><option value="300">Walk 3.0 m/s</option></select></label>
+      <label>Start <input id="start" type="number" min="0" max="60" value="0" step="1" /> s</label>
+      <button id="hold" title="Wait 3 s at the last waypoint">Hold +3 s</button>
+      <button id="undo">Undo</button>
+      <button id="clear">Clear</button>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="mapwrap">
+      <canvas id="map" aria-label="Map: click to add waypoints to your route"></canvas>
+      <div class="legend">
+        <span><i class="sw red"></i>seen in many of their rounds</span>
+        <span><i class="sw amber"></i>sometimes</span>
+        <span><i class="sw green"></i>rarely</span>
+        <span><i class="sw grey"></i>not enough evidence</span>
+        <span class="hint">Click the map to draw your route. Waypoint times follow the pace.</span>
+      </div>
+    </section>
+    <aside class="side">
+      <div id="notice" class="notice"></div>
+      <div id="summary" class="card"></div>
+      <div id="patch" class="card warn" hidden></div>
+      <div class="card">
+        <div class="tabs"><button data-tab="supports" class="on">Caught</button><button data-tab="contradicts">Clean</button><button data-tab="unclear">Unclear</button></div>
+        <ol id="evidence" class="evidence"></ol>
+      </div>
+    </aside>
+    <section class="timeline card">
+      <div class="tl-head"><button id="play">▶</button><input id="scrub" type="range" min="0" max="89" value="0" /><span id="clock">0:00</span><span id="focus"></span></div>
+      <canvas id="chart" aria-label="Exposure over time"></canvas>
+    </section>
+  </main>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

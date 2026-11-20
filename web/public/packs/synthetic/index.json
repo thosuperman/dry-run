@@ -1,0 +1,19 @@
+{
+ "kind": "index",
+ "mode": "synthetic",
+ "perspective": "Your team",
+ "packs": [
+  {
+   "file": "synthetic_0.json",
+   "team": "Team Nimbus",
+   "map": "Synthetic Range",
+   "rounds": 48
+  },
+  {
+   "file": "synthetic_1.json",
+   "team": "Team Cirrus",
+   "map": "Synthetic Range",
+   "rounds": 48
+  }
+ ]
+}
