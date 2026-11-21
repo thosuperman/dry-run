@@ -1,7 +1,7 @@
 """Stream a GRID VALORANT series feed into compact per-round records (local use only; never commit outputs)."""
 from __future__ import annotations
 from typing import Any
-import io, json
+import hashlib, io, json
 from datetime import datetime
 from pathlib import Path
 import zstandard
@@ -12,10 +12,34 @@ def _ts(s: str) -> float:
 
 
 def envelopes(path: Path):
-    with open(path, 'rb') as fh:
-        reader = zstandard.ZstdDecompressor().stream_reader(fh)
-        for line in io.TextIOWrapper(reader, encoding='utf-8'):
-            yield json.loads(line)
+    expected_series = path.name.removeprefix('events_').removesuffix('_grid.jsonl.zst')
+    previous = -1
+    signatures = {}
+    with path.open('rb') as fh, zstandard.ZstdDecompressor().stream_reader(fh) as reader:
+        for line_number, line in enumerate(io.TextIOWrapper(reader, encoding='utf-8'), 1):
+            try:
+                envelope = json.loads(line)
+                sequence = envelope['sequenceNumber']
+                if str(envelope['seriesId']) != expected_series:
+                    raise ValueError('seriesId differs from filename')
+                if type(sequence) is not int or sequence < 0:
+                    raise ValueError('invalid sequenceNumber')
+                events = envelope['events']
+                if not isinstance(events, list) or any(not isinstance(e.get('type'), str) for e in events):
+                    raise ValueError('invalid event types')
+                _ts(envelope['occurredAt'])
+                signature = hashlib.sha256(line.strip().encode()).digest()
+                if signatures.get(sequence) == signature:
+                    continue
+                if sequence <= previous:
+                    raise ValueError('conflicting or out-of-order sequenceNumber')
+                signatures[sequence] = signature
+                previous = sequence
+            except (KeyError, ValueError, TypeError, AttributeError) as error:
+                raise ValueError(f'{path.name}, line {line_number}: {error}') from error
+            yield envelope
+    if previous < 0:
+        raise ValueError(f'{path.name}: empty feed')
 
 
 def _pos(state: dict[str, Any] | None) -> dict[str, Any] | None:

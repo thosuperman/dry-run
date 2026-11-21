@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 from typing import Any
-import argparse, collections, csv, json, os, pickle, sys
+import argparse, collections, csv, hashlib, json, os, pickle, sys, tempfile
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -15,13 +15,34 @@ def _default_cache(data: Path) -> Path:
     return data.parent / '.dryrun-cache'
 
 
+def _digest(path: Path) -> str:
+    with path.open('rb') as source:
+        return hashlib.file_digest(source, 'sha256').hexdigest()
+
+
+def _replace(path: Path, content: bytes):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+        scratch = Path(temp.name)
+        try:
+            temp.write(content)
+            temp.close()
+            scratch.replace(path)
+        finally:
+            scratch.unlink(missing_ok=True)
+
+
 def _extract_one(args):
-    src, dst = args
-    if dst.exists():
-        return 0
     from .feed import extract_rounds
+    src, dst = args
+    manifest = dst.with_suffix('.sha256')
+    key = 'round-cache-v1 ' + _digest(src)
+    if manifest.exists() and dst.exists():
+        if manifest.read_text() == key + ' ' + _digest(dst):
+            return 0
     rounds = extract_rounds(src)
-    tmp = dst.with_suffix('.tmp'); tmp.write_bytes(pickle.dumps(rounds)); tmp.rename(dst)
+    payload = pickle.dumps(rounds)
+    _replace(dst, payload)
+    _replace(manifest, (key + ' ' + hashlib.sha256(payload).hexdigest()).encode())
     return len(rounds)
 
 
@@ -41,6 +62,8 @@ def load_rounds(data: Path, cache: Path):
     rounds = []
     for f in sorted(cache.glob('*.pkl')):
         sid = f.stem
+        if sid not in series:
+            continue
         for r in pickle.loads(f.read_bytes()):
             if not r.get('end') or len(r['samples']) < 3:
                 continue
@@ -63,6 +86,8 @@ def cmd_packs(a):
     rounds, labels = load_rounds(data, cache)
     teams = labels['teams']
     target_ids = {i for i, n in teams.items() if n == a.opponents_of}
+    if not target_ids: sys.exit(f'unknown team {a.opponents_of!r}')
+    perspective = '-'.join(sorted(target_ids))
     games = [g for g in csv.DictReader(open(data / 'meta' / 'games.csv', encoding='utf-8')) if g['title'] == 'val']
     opp = collections.Counter()
     for g in games:
@@ -84,7 +109,7 @@ def cmd_packs(a):
             if m not in mm_cache:
                 print(f'map model {m} ...', flush=True); mm_cache[m] = pack.map_model(by_map[m], graph_exclude=own_series)
             p = pack.team_pack(tid, teams.get(tid, tid), m, by_map[m], mm_cache[m], labels)
-            fn = f"{tid}_{m}.json"; pack.write_json(p, out / fn)
+            fn = f"{perspective}_{tid}_{m}.json"; pack.write_json(p, out / fn)
             index['packs'].append(dict(file=fn, team=teams.get(tid, tid), map=m, rounds=len(p['history']),
                                        perspective=a.opponents_of, latest=p['history'][-1]['date'] if p['history'] else ''))
             print(f'  {str(teams.get(tid, tid)):24s} {m:8s} {len(p["history"])} rounds -> {fn}', flush=True)
