@@ -1,4 +1,5 @@
-import { CELL, cellXY, DEFAULT_ABSTAIN, evaluate, exposureBounds, evidence, HistRound, Pack, SecondResult } from './model';
+import { Camera } from './camera';
+import { CELL, R_NEAR, cellId, pairKey, cellXY, DEFAULT_ABSTAIN, evaluate, exposureBounds, evidence, HistRound, Pack, SecondResult } from './model';
 import { arrival, clonePlan, History, loadPlans, newPlan, newRoute, PACES, Plan, routeEnd, savePlans, timed } from './plan';
 import { SYNTHETIC_PRESETS } from './presets';
 import { OwnResult, roundToPlan, scoutOwn } from './selfscout';
@@ -24,7 +25,8 @@ const S = {
   plans: [] as Plan[], planId: '', cmpId: '', active: 0, sel: null as { r: number; i: number } | null,
   t: 0, focus: -1, panel: 'read', evTab: 'supports' as Ev['kind'], playing: false,
   A: null as Eval | null, B: null as Eval | null, cmp: null as Comparison | null,
-  bounds: { minx: 0, miny: 0, maxx: 1, maxy: 1 }, floor: null as HTMLCanvasElement | null, floorKey: '',
+  bounds: { minx: 0, miny: 0, maxx: 1, maxy: 1 },
+  floor: null as { image: HTMLCanvasElement; x: number; y: number } | null,
   own: null as OwnResult[] | null, ownSel: -1,
   hist: new History<Plan[]>(), drag: null as null | { r: number; i: number; moved: boolean; recorded: boolean },
 };
@@ -66,6 +68,7 @@ async function loadIndex() {
 }
 
 async function loadPack(path: string) {
+  stopPlay(); $('guide').hidden = true; $('runStatus').textContent = 'Historical review';
   overlay('Loading opponent rounds…');
   try {
     const pack = await readPackFile(path) as Pack;
@@ -79,6 +82,8 @@ async function loadPack(path: string) {
   const q = (v: number[], f: number) => v[Math.min(v.length - 1, Math.max(0, Math.round(f * (v.length - 1))))];
   const minx = q(xs, 0.005), maxx = q(xs, 0.995), miny = q(ys, 0.005), maxy = q(ys, 0.995);
   const pad = 6 * CELL; S.bounds = { minx: minx - pad, miny: miny - pad, maxx: maxx + pad, maxy: maxy + pad }; S.floor = null;
+  camera.reset(); cursor = null;
+  $('mapName').textContent = p.map.name;
   scrub.max = String(p.seconds - 1);
   const chip = $('mode'); chip.textContent = p.mode === 'synthetic' ? 'SYNTHETIC DEMO DATA' : 'LOCAL GRID DATA · RESTRICTED';
   chip.className = `chip ${p.mode === 'synthetic' ? 'synthetic' : 'local'}`;
@@ -88,9 +93,9 @@ async function loadPack(path: string) {
   S.filters.fresh = false; freshBox.checked = false;
   const saved = loadPlans(path);
   S.plans = saved ?? (p.mode === 'synthetic' ? SYNTHETIC_PRESETS.map(x => clonePlan(x, x.name)) : [newPlan('Plan A')]);
-  S.planId = S.plans[0].id; S.cmpId = ''; S.hist.clear(); S.own = null; S.ownSel = -1;
-  $('selfTab').hidden = !p.own?.rounds.length;
-  overlay(null); renderPlanControls(); recompute();
+  S.planId = S.plans[0].id; S.cmpId = ''; guidePlans = null; S.hist.clear(); S.own = null; S.ownSel = -1;
+  $('tab-self').hidden = !p.own?.rounds.length;
+  overlay(null); renderPlanControls(); recompute(); setT(0); showPanel('read');
 }
 
 function overlay(html: string | null) { const o = $('mapOverlay'); o.hidden = !html; if (html) o.innerHTML = html; }
@@ -126,12 +131,14 @@ function recompute() {
   if (S.A && S.B) { const h = Math.min(S.A.end, S.B.end, DEFAULT_ABSTAIN.weakAfter - 1);
     S.cmp = compare(observedOutcomes(S.A.combined, S.rounds, h), observedOutcomes(S.B.combined, S.rounds, h), h); } else S.cmp = null;
   renderRouteBar(); renderRead(); renderEvidence(); renderCompare(); draw();
+  $<HTMLButtonElement>('stress').disabled = !plan().routes.some(r => r.pts.length >= 2);
   $<HTMLButtonElement>('undo').disabled = !S.hist.canUndo; $<HTMLButtonElement>('redo').disabled = !S.hist.canRedo;
 }
 const recomputeSoon = () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; recompute(); }); };
 function mutate(fn: () => void, record = true) {
   if (!S.pack || !S.plans.length) return;                 // ignore edits while a pack is loading
   if (record) S.hist.record(S.plans);
+  $('runStatus').textContent = 'Plan updated';
   fn(); plan().updated = Date.now(); savePlans(S.packPath, S.plans); recompute();
 }
 
@@ -166,7 +173,7 @@ function undoRedo(redo: boolean) {
   const v = redo ? S.hist.redo(S.plans) : S.hist.undo(S.plans); if (!v) return;
   S.plans = v; if (!S.plans.some(p => p.id === S.planId)) S.planId = S.plans[0].id;
   if (!S.plans.some(p => p.id === S.cmpId)) S.cmpId = '';
-  S.sel = null; S.active = Math.min(S.active, plan().routes.length - 1); savePlans(S.packPath, S.plans); renderPlanControls(); recompute();
+  S.sel = null; S.active = Math.min(S.active, plan().routes.length - 1); toast(redo ? 'Change redone' : 'Change undone'); savePlans(S.packPath, S.plans); renderPlanControls(); recompute();
 }
 
 // ================= route bar =================
@@ -202,48 +209,90 @@ function holdSel() {
 }
 
 // ================= map =================
+const camera = new Camera();
+let density = false, links = true;
+let cursor: [number, number] | null = null;
+
 function view() {
-  const r = mapCv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, { minx, miny, maxx, maxy } = S.bounds;
-  const sc = Math.min(r.width / (maxx - minx), r.height / (maxy - miny));
-  const ox = (r.width - (maxx - minx) * sc) / 2, oy = (r.height - (maxy - miny) * sc) / 2;
-  return { w: r.width, h: r.height, dpr, sc,
-    toPx: (x: number, y: number): [number, number] => [ox + (x - minx) * sc, r.height - (oy + (y - miny) * sc)],
-    toWorld: (px: number, py: number): [number, number] => [minx + (px - ox) / sc, miny + (r.height - py - oy) / sc] };
+  const { width: w, height: h } = mapCv.getBoundingClientRect();
+  return { w, h, dpr: Math.min(2, window.devicePixelRatio || 1), ...camera.project(w, h, S.bounds) };
 }
-function drawFloor(v: ReturnType<typeof view>) {
-  const c = document.createElement('canvas'); c.width = Math.round(v.w * v.dpr); c.height = Math.round(v.h * v.dpr);
-  const g = c.getContext('2d')!;
-  // 1 pixel per map cell, then a smooth upscale + threshold: rounded, crisp outlines instead of blocky squares
-  const ids = S.pack!.map.walk.map(id => cellXY(id));
-  const xs = ids.map(p => p[0]), ys = ids.map(p => p[1]);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys), cw = Math.round((Math.max(...xs) - x0) / CELL) + 3, ch = Math.round((Math.max(...ys) - y0) / CELL) + 3;
-  const lo = document.createElement('canvas'); lo.width = cw; lo.height = ch;
-  const lg = lo.getContext('2d')!; lg.fillStyle = '#fff';
-  for (const [x, y] of ids) lg.fillRect(Math.round((x - x0) / CELL) + 1, ch - 1 - (Math.round((y - y0) / CELL) + 1), 1, 1);
-  const [px0, py0] = v.toPx(x0 - 1.5 * CELL, y0 - 1.5 * CELL), [px1, py1] = v.toPx(x0 + (cw - 1.5) * CELL, y0 + (ch - 1.5) * CELL);
-  const mask = document.createElement('canvas'); mask.width = c.width; mask.height = c.height;
-  const mg = mask.getContext('2d')!; mg.imageSmoothingEnabled = true; mg.imageSmoothingQuality = 'high';
-  mg.drawImage(lo, px0 * v.dpr, py1 * v.dpr, (px1 - px0) * v.dpr, (py0 - py1) * v.dpr);
-  const img = mg.getImageData(0, 0, mask.width, mask.height), d = img.data;
-  for (let i = 3; i < d.length; i += 4) { const on = d[i] > 110; d[i - 3] = 27; d[i - 2] = 36; d[i - 1] = 51; d[i] = on ? 255 : 0; }
-  mg.putImageData(img, 0, 0);
-  g.save(); g.shadowColor = 'rgba(74,168,255,.35)'; g.shadowBlur = 6 * v.dpr; g.drawImage(mask, 0, 0); g.restore();
-  g.drawImage(mask, 0, 0);
-  g.scale(v.dpr, v.dpr);
-  g.strokeStyle = 'rgba(120,150,190,.05)'; g.lineWidth = 1;               // subtle tactical grid
-  for (let gx = 0; gx < v.w; gx += 40) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, v.h); g.stroke(); }
-  for (let gy = 0; gy < v.h; gy += 40) { g.beginPath(); g.moveTo(0, gy); g.lineTo(v.w, gy); g.stroke(); }
-  S.floor = c; S.floorKey = `${S.packPath}|${c.width}x${c.height}`;
+
+function makeFloor() {
+  const cells = S.pack!.map.walk.map(id => cellXY(id));
+  const xs = cells.map(([x]) => x), ys = cells.map(([, y]) => y);
+  const x = Math.min(...xs) - CELL / 2, y = Math.max(...ys) + CELL / 2;
+  const scale = 6;
+  const image = document.createElement('canvas');
+  image.width = (Math.round((Math.max(...xs) - Math.min(...xs)) / CELL) + 1) * scale;
+  image.height = (Math.round((Math.max(...ys) - Math.min(...ys)) / CELL) + 1) * scale;
+  const g = image.getContext('2d')!;
+  const occupied = new Set(cells.map(([cx, cy]) => cellId(cx, cy)));
+  for (const [cx, cy] of cells) {
+    const px = Math.round((cx - x) / CELL - .5) * scale;
+    const py = Math.round((y - cy) / CELL - .5) * scale;
+    g.fillStyle = '#233a50';
+    g.fillRect(px, py, scale, scale);
+    g.fillStyle = '#45718e';
+    if (!occupied.has(cellId(cx - CELL, cy))) g.fillRect(px, py, 1, scale);
+    if (!occupied.has(cellId(cx + CELL, cy))) g.fillRect(px + scale - 1, py, 1, scale);
+    if (!occupied.has(cellId(cx, cy + CELL))) g.fillRect(px, py, scale, 1);
+    if (!occupied.has(cellId(cx, cy - CELL))) g.fillRect(px, py + scale - 1, scale, 1);
+  }
+  return { image, x, y };
 }
+
 function draw() {
-  const v = view(); mapCv.width = Math.round(v.w * v.dpr); mapCv.height = Math.round(v.h * v.dpr);
-  const g = mapCv.getContext('2d')!; g.scale(v.dpr, v.dpr); g.clearRect(0, 0, v.w, v.h);
+  const v = view();
+  if (mapCv.width !== Math.round(v.w * v.dpr)) mapCv.width = Math.round(v.w * v.dpr);
+  if (mapCv.height !== Math.round(v.h * v.dpr)) mapCv.height = Math.round(v.h * v.dpr);
+  const g = mapCv.getContext('2d')!;
+  g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+  g.clearRect(0, 0, v.w, v.h);
   if (!S.pack) return;
-  if (!S.floor || S.floorKey !== `${S.packPath}|${mapCv.width}x${mapCv.height}`) drawFloor(v);
-  g.drawImage(S.floor!, 0, 0, v.w, v.h);
+  g.strokeStyle = 'rgba(110,162,201,.12)';
+  g.lineWidth = 1;
+  g.beginPath();
+  for (let x = v.w / 2 % 36; x < v.w; x += 36) { g.moveTo(x, 0); g.lineTo(x, v.h); }
+  for (let y = v.h / 2 % 36; y < v.h; y += 36) { g.moveTo(0, y); g.lineTo(v.w, y); }
+  g.stroke();
+  const floor = S.floor ??= makeFloor();
+  const [left, top] = v.toPx(floor.x, floor.y);
+  g.drawImage(floor.image, left, top, floor.image.width * CELL * v.sc / 6, floor.image.height * CELL * v.sc / 6);
+  if (S.pack.mode === 'synthetic' && v.w >= 550) {
+    g.font = '600 10px ui-monospace, monospace';
+    g.fillStyle = '#a8c4db';
+    g.textAlign = 'center';
+    for (const [label, x, y] of [['A SITE', 14, 53], ['MID', 42, 58], ['B SITE', 69, 53]] as const) {
+      g.fillText(label, ...v.toPx(x * CELL, y * CELL));
+    }
+    g.textAlign = 'start';
+  }
+  $('zoomLevel').textContent = Math.round(camera.zoom * 100) + '%';
+  $('mapContext').textContent = S.focus >= 0 ? 'Selected round replay' : density ? 'Observed defender density' : 'Historical defense · planned attack';
   const s = S.t, res = S.A?.combined[s];
+  if (density && S.focus < 0) {
+    const bins = new Map<number, number>();
+    for (const h of S.rounds) {
+      if (s >= h.until) continue;
+      for (let k = 0; k < h.defenders.length; k++) {
+        if (!(h.obs[s] & (1 << k)) || h.x[s][k] < -1e8) continue;
+        const id = cellId(h.x[s][k], h.y[s][k]);
+        bins.set(id, (bins.get(id) ?? 0) + 1);
+      }
+    }
+    for (const [id, count] of bins) {
+      const [px, py] = v.toPx(...cellXY(id));
+      const radius = Math.max(10, CELL * v.sc * 2);
+      const glow = g.createRadialGradient(px, py, 0, px, py, radius);
+      glow.addColorStop(0, `rgba(80,209,255,${Math.min(.72, .09 * count)})`);
+      glow.addColorStop(1, 'rgba(80,209,255,0)');
+      g.fillStyle = glow;
+      g.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+    }
+  }
   // opponent defenders at time s
-  const idx = S.focus >= 0 ? [S.focus] : S.rounds.map((_, i) => i);
+  const idx = S.focus >= 0 ? [S.focus] : density ? [] : S.rounds.map((_, i) => i);
   for (const i of idx) {
     const h = S.rounds[i]; if (!h || (s >= h.until && S.focus < 0)) continue;
     const pr = res?.perRound[i];
@@ -253,6 +302,19 @@ function draw() {
       g.beginPath(); g.arc(px, py, big ? 7 : 3, 0, Math.PI * 2);
       if (!observed) { g.strokeStyle = 'rgba(170,180,195,.5)'; g.setLineDash([2, 2]); g.stroke(); g.setLineDash([]); continue; }
       const hit = pr?.status === 1 && pr.who === k;
+      if (hit && big && links) {
+        g.save();
+        g.strokeStyle = '#ff9a9e';
+        g.lineWidth = 1.5;
+        g.setLineDash([5, 4]);
+        for (const route of S.A?.perRoute ?? []) {
+          const point = route[s];
+          if (!point || Number.isNaN(point.x)) continue;
+          if (Math.hypot(x - point.x, y - point.y) > R_NEAR && !S.vis.has(pairKey(cellId(x, y), cellId(point.x, point.y)))) continue;
+          g.beginPath(); g.moveTo(px, py); g.lineTo(...v.toPx(point.x, point.y)); g.stroke();
+        }
+        g.restore();
+      }
       g.fillStyle = hit ? 'rgba(255,90,95,.95)' : big ? 'rgba(74,168,255,.9)' : 'rgba(74,168,255,.25)'; g.fill();
       if (big) { g.fillStyle = '#cbd5e1'; g.font = '11px ui-sans-serif, system-ui'; g.fillText(h.defenders[k].agent || h.defenders[k].role, px + 9, py + 4); }
     }
@@ -280,6 +342,12 @@ function draw() {
   pl.routes.forEach((r, ri) => {
     const rr = S.A?.perRoute[ri] ?? [];
     g.lineCap = 'round';
+    if (r.pts.length > 1) {
+      g.strokeStyle = '#102131'; g.lineWidth = 10;
+      g.beginPath();
+      r.pts.forEach((p, i) => i ? g.lineTo(...v.toPx(p.x, p.y)) : g.moveTo(...v.toPx(p.x, p.y)));
+      g.stroke();
+    }
     if (rr.length) {
       for (let k = 1; k < rr.length; k++) {
         const a = rr[k - 1], b = rr[k]; if (isNaN(a.x) || isNaN(b.x)) continue;
@@ -301,6 +369,20 @@ function draw() {
     if (now && !isNaN(now.x)) { const [px, py] = v.toPx(now.x, now.y); g.strokeStyle = r.color; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 10, 0, Math.PI * 2); g.stroke(); }
   });
   g.globalAlpha = 1;
+  if (cursor) {
+    const [x, y] = v.toPx(...cursor);
+    g.strokeStyle = '#b8ecff'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x + 10, y); g.moveTo(x, y - 10); g.lineTo(x, y + 10); g.stroke();
+  }
+  const marker = $('encounter');
+  const warning = firstWarning();
+  marker.hidden = !warning || S.focus >= 0;
+  if (warning && s === warning.s && Number.isFinite(warning.x)) {
+    const [x, y] = v.toPx(warning.x, warning.y);
+    g.strokeStyle = '#ff8d92'; g.lineWidth = 1;
+    g.beginPath(); g.arc(x, y, 17, 0, Math.PI * 2); g.stroke();
+  }
+  if (warning) marker.textContent = `Inspect exposure · ${fmt(warning.s)}`;
   drawChart();
 }
 function hitPoint(px: number, py: number) {
@@ -311,31 +393,40 @@ function hitPoint(px: number, py: number) {
   }
   return null;
 }
+let pan: { x: number; y: number } | null = null, suppressPlot = false;
 const evPos = (e: MouseEvent) => { const r = mapCv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
-mapCv.addEventListener('mousedown', e => {
+mapCv.addEventListener('pointerdown', e => {
+  if (e.shiftKey || e.button === 1) { pan = { x: e.clientX, y: e.clientY }; e.preventDefault(); return; }
   if (e.button !== 0 || !S.pack) return;
   const [px, py] = evPos(e), hit = hitPoint(px, py);
   if (hit) { S.sel = hit; S.active = hit.r; S.drag = { ...hit, moved: false, recorded: false }; renderRouteBar(); draw(); }
   else S.drag = null;
 });
-window.addEventListener('mousemove', e => {
+window.addEventListener('pointermove', e => {
+  if (pan) {
+    camera.x += e.clientX - pan.x; camera.y += e.clientY - pan.y;
+    pan = { x: e.clientX, y: e.clientY };
+    draw(); return;
+  }
   if (!S.drag) { if (S.pack) { const [px, py] = evPos(e); mapCv.style.cursor = hitPoint(px, py) ? 'grab' : 'crosshair'; } return; }
   const [px, py] = evPos(e), [x, y] = view().toWorld(px, py);
   if (!S.drag.recorded) { S.hist.record(S.plans); S.drag.recorded = true; }
   const p = plan().routes[S.drag.r].pts[S.drag.i]; p.x = x; p.y = y; S.drag.moved = true; mapCv.style.cursor = 'grabbing'; recomputeSoon();
 });
-window.addEventListener('mouseup', () => { if (S.drag?.moved) savePlans(S.packPath, S.plans); setTimeout(() => (S.drag = null), 0); });
+window.addEventListener('pointerup', () => { if (pan) { pan = null; suppressPlot = true; setTimeout(() => suppressPlot = false, 0); } if (S.drag?.moved) savePlans(S.packPath, S.plans); setTimeout(() => (S.drag = null), 0); });
 mapCv.addEventListener('click', e => {
-  if (!S.pack || S.drag) return;
+  if (!S.pack || S.drag || suppressPlot) return;
   const [px, py] = evPos(e); if (hitPoint(px, py)) return;
   const [x, y] = view().toWorld(px, py), r = plan().routes[S.active];
   mutate(() => { r.pts.push({ x, y, hold: 0 }); S.sel = { r: S.active, i: r.pts.length - 1 }; });
 });
 mapCv.addEventListener('contextmenu', e => {
+  if (!S.pack) return;
   e.preventDefault(); const [px, py] = evPos(e), hit = hitPoint(px, py); if (!hit) return;
   mutate(() => { plan().routes[hit.r].pts.splice(hit.i, 1); S.sel = null; });
 });
 mapCv.addEventListener('dblclick', e => {
+  if (!S.pack) return;
   const [px, py] = evPos(e), hit = hitPoint(px, py); if (!hit) return;
   S.sel = hit; S.active = hit.r; holdSel();
 });
@@ -349,18 +440,21 @@ function drawChart() {
   const X = (s: number) => L + (s / (n - 1)) * W, Y = (v: number) => 6 + (1 - v) * H;
   const weak = DEFAULT_ABSTAIN.weakAfter;
   g.fillStyle = 'rgba(148,163,184,.06)'; g.fillRect(X(weak), 6, X(n - 1) - X(weak), H);
-  g.fillStyle = '#64748b'; g.font = '10px ui-sans-serif, system-ui'; g.fillText('beyond validated window', X(weak) + 6, 16);
+  g.fillStyle = '#9eb1c8'; g.font = '10px ui-sans-serif, system-ui'; if (W > 430) g.fillText('Beyond validated window', X(weak) + 6, 16);
   g.strokeStyle = '#1f2937'; g.fillStyle = '#8b98a8'; g.font = '11px ui-sans-serif, system-ui';
   for (const v of [0, 0.5, 1]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(L + W, Y(v)); g.stroke(); g.fillText(pct(v), 4, Y(v) + 4); }
   for (let s = 0; s < n; s += 15) g.fillText(fmt(s), X(s) - 10, r.height - 3);
   const R = S.A?.combined ?? [];
   for (const x of R) { const tot = x.exposed + x.safe + x.unknown; if (!tot) continue; const u = x.unknown / tot;
-    g.fillStyle = 'rgba(107,114,128,.28)'; g.fillRect(X(x.s) - 2, Y(u), 4, Y(0) - Y(u)); }
-  g.fillStyle = 'rgba(74,168,255,.16)'; g.beginPath(); let st = false;
-  for (const x of R) if (x.lo !== null && !x.abstain) { st ? g.lineTo(X(x.s), Y(x.hi!)) : g.moveTo(X(x.s), Y(x.hi!)); st = true; }
-  for (const x of [...R].reverse()) if (x.lo !== null && !x.abstain) g.lineTo(X(x.s), Y(x.lo)); g.fill();
+    g.fillStyle = 'rgba(255,181,71,.28)'; g.fillRect(X(x.s) - 2, Y(u), 4, Y(0) - Y(u)); }
+  g.fillStyle = 'rgba(74,168,255,.16)';
+  for (const point of R) {
+    if (point.abstain || point.lo === null || point.hi === null) continue;
+    const width = W / (n - 1);
+    g.fillRect(X(point.s) - width / 2, Y(point.hi), width, Y(point.lo) - Y(point.hi));
+  }
   const line = (rs: SecondResult[], colorFn: (r: SecondResult) => string, dash: number[]) => {
-    for (let i = 1; i < rs.length; i++) { const a = rs[i - 1], b = rs[i]; if (a.share === null || b.share === null) continue;
+    for (let i = 1; i < rs.length; i++) { const a = rs[i - 1], b = rs[i]; if (a.abstain || b.abstain || a.share === null || b.share === null) continue;
       g.strokeStyle = colorFn(b); g.lineWidth = 2.5; g.setLineDash(b.abstain ? [3, 3] : dash);
       g.beginPath(); g.moveTo(X(a.s), Y(a.share)); g.lineTo(X(b.s), Y(b.share)); g.stroke(); }
     g.setLineDash([]);
@@ -388,6 +482,8 @@ function drawCurve(cv: HTMLCanvasElement, curves: { c: CurvePoint[]; color: stri
 }
 
 // ================= Read panel =================
+const firstWarning = () => S.A?.combined.find(r => !r.abstain && !r.weak && r.share !== null && r.share >= 0.5);
+
 function renderRead() {
   const el = $('panel-read'), p = S.pack!, pl = plan(), A = S.A;
   const head = `<div class="eyebrow">${esc(p.team.name)} defending ${esc(p.map.name)} · ${S.rounds.length} rounds in view</div>`;
@@ -403,7 +499,7 @@ function renderRead() {
     el.querySelectorAll<HTMLButtonElement>('[data-plan]').forEach(b => (b.onclick = () => { S.planId = b.dataset.plan!; renderPlanControls(); recompute(); }));
     return;
   }
-  const R = A.combined, hot = R.find(r => !r.abstain && !r.weak && r.share !== null && r.share >= 0.5);
+  const R = A.combined, hot = firstWarning();
   const conf = R.filter(r => !r.abstain && r.share !== null);
   const worst = conf.reduce<SecondResult | null>((m, r) => (!m || r.share! > m.share! ? r : m), null);
   const who = (r: SecondResult) => { const ri = A.perRoute.findIndex(pr => pr[r.s] && !pr[r.s].abstain && (pr[r.s].share ?? 0) >= 0.5); return ri >= 0 ? pl.routes[ri].name : 'the group'; };
@@ -487,7 +583,9 @@ function renderEvidence() {
       : e.kind === 'contradicts' ? `Stayed clear — every defender observed for ${e.safeSec} s` : `${e.unknownSec} s with a defender unobserved`;
     li.innerHTML = `<div class="t">${line}</div><div class="m">vs ${esc(h.vs)} · ${esc(h.event)} · ${h.date} · patch ${esc(h.patch || '?')} · ${h.won ? 'they won' : 'they lost'}${h.setup ? ` · ${esc(h.setup)}` : ''}${stale.has(e.index) ? ' · <span class="stale">pre-' + esc(pn!.patch) + '</span>' : ''}</div>`;
     if (e.index === S.focus) li.classList.add('on');
+    li.tabIndex = 0;
     li.onclick = () => focusRound(e.index, e.first?.s);
+    li.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); li.click(); $('evidence').querySelector<HTMLElement>('li.on')?.focus(); } };
     ol.appendChild(li);
   }
   renderDetail();
@@ -588,12 +686,28 @@ function loadOwn(i: number) {
 
 // ================= panels, filters, timeline =================
 function showPanel(name: string) {
-  S.panel = name; document.querySelectorAll<HTMLButtonElement>('.tabs.main button').forEach(b => b.classList.toggle('on', b.dataset.panel === name));
+  S.panel = name; document.querySelectorAll<HTMLButtonElement>('.tabs.main button').forEach(b => {
+    b.classList.toggle('on', b.dataset.panel === name);
+    b.setAttribute('aria-selected', String(b.dataset.panel === name));
+  });
   for (const p of ['read', 'evidence', 'compare', 'self']) $(`panel-${p}`).hidden = p !== name;
   if (name === 'read') renderRead(); if (name === 'compare') renderCompare(); if (name === 'self') renderSelf();
   draw();
 }
-document.querySelectorAll<HTMLButtonElement>('.tabs.main button').forEach(b => (b.onclick = () => showPanel(b.dataset.panel!)));
+const tabs = [...document.querySelectorAll<HTMLButtonElement>('.tabs.main button')];
+for (const tab of tabs) {
+  tab.onclick = () => showPanel(tab.dataset.panel!);
+  tab.onkeydown = event => {
+    const visible = tabs.filter(button => !button.hidden);
+    const i = visible.indexOf(tab);
+    const target = event.key === 'Home' ? visible[0] : event.key === 'End' ? visible.at(-1)
+      : event.key === 'ArrowRight' ? visible[(i + 1) % visible.length]
+      : event.key === 'ArrowLeft' ? visible[(i + visible.length - 1) % visible.length] : undefined;
+    if (!target) return;
+    event.preventDefault(); event.stopPropagation();
+    target.click(); target.focus();
+  };
+}
 document.querySelectorAll<HTMLButtonElement>('.tabs.sub button').forEach(b => (b.onclick = () => {
   document.querySelectorAll('.tabs.sub button').forEach(x => x.classList.remove('on')); b.classList.add('on'); S.evTab = b.dataset.ev as Ev['kind']; renderEvidence();
 }));
@@ -602,14 +716,177 @@ $<HTMLSelectElement>('fOutcome').onchange = e => { S.filters.outcome = (e.target
 freshBox.onchange = e => { S.filters.fresh = (e.target as HTMLInputElement).checked; S.focus = -1; recompute(); };
 function setT(s: number) { S.t = Math.max(0, Math.min(Number(scrub.max), Math.round(s))); scrub.value = String(S.t); $('clock').textContent = fmt(S.t); draw(); }
 scrub.oninput = () => setT(Number(scrub.value));
-function togglePlay() {
-  S.playing = !S.playing; playBtn.textContent = S.playing ? '❚❚' : '▶';
-  const tick = () => { if (!S.playing) return; setT(S.t >= Number(scrub.max) ? 0 : S.t + 1); setTimeout(tick, 220); }; tick();
+let playback = 0;
+function stopPlay() {
+  window.clearInterval(playback);
+  S.playing = false;
+  playBtn.textContent = '▶';
+  playBtn.setAttribute('aria-label', 'Play');
 }
-playBtn.onclick = togglePlay;
-$('helpBtn').onclick = () => (helpDlg.hidden = false); $('helpClose').onclick = () => (helpDlg.hidden = true);
+function playTo(end: number, loop: boolean) {
+  stopPlay();
+  S.playing = true;
+  playBtn.textContent = '❚❚';
+  playBtn.setAttribute('aria-label', 'Pause');
+  playback = window.setInterval(() => {
+    if (S.t < end) setT(S.t + 1);
+    else if (loop) setT(0);
+    else stopPlay();
+  }, 220);
+}
+playBtn.onclick = () => S.playing ? stopPlay() : playTo(Number(scrub.max), true);
+$('helpBtn').onclick = () => { helpDlg.hidden = false; $('helpClose').focus(); };
+$('helpClose').onclick = () => { helpDlg.hidden = true; $('helpBtn').focus(); };
+
+const zoomMap = (factor: number, at?: readonly [number, number]) => {
+  const { w, h } = view();
+  camera.zoomAt(factor, at?.[0] ?? w / 2, at?.[1] ?? h / 2, w, h);
+  draw();
+};
+$('zoomIn').onclick = () => zoomMap(1.25);
+$('zoomOut').onclick = () => zoomMap(.8);
+$('resetView').onclick = () => { camera.reset(); draw(); };
+mapCv.addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault(); zoomMap(e.deltaY < 0 ? 1.12 : 1 / 1.12, evPos(e));
+}, { passive: false });
+$('density').onclick = () => { density = !density; $('density').setAttribute('aria-pressed', String(density)); draw(); };
+$('lines').onclick = () => { links = !links; $('lines').setAttribute('aria-pressed', String(links)); draw(); };
+
+function expandMap() {
+  const expanded = document.querySelector('.stage')!.classList.toggle('expanded');
+  $('mapFull').setAttribute('aria-pressed', String(expanded));
+  $('mapFull').textContent = expanded ? 'Collapse' : 'Expand';
+  draw();
+}
+$('mapFull').onclick = expandMap;
+$('encounter').onclick = () => {
+  const warning = firstWarning();
+  if (!warning) return;
+  stopPlay(); setT(warning.s);
+  showPanel('evidence');
+  document.querySelector<HTMLButtonElement>('[data-ev="supports"]')!.click();
+  const index = warning.perRound.findIndex(round => round.status === 1);
+  if (index >= 0 && index !== S.focus) focusRound(index, warning.s);
+};
+chartCv.onclick = e => {
+  const x = e.clientX - chartCv.getBoundingClientRect().left;
+  setT((x - 40) / (chartCv.clientWidth - 50) * Number(scrub.max));
+};
+mapCv.onblur = () => { cursor = null; draw(); };
+mapCv.onkeydown = e => {
+  if (!S.pack) return;
+  if (e.key === '+' || e.key === '=') zoomMap(1.25);
+  else if (e.key === '-') zoomMap(.8);
+  else if (e.key === 'Enter') {
+    if (!cursor) cursor = view().toWorld(mapCv.clientWidth / 2, mapCv.clientHeight / 2);
+    else {
+      const [x, y] = cursor;
+      mutate(() => {
+        const route = plan().routes[S.active];
+        route.pts.push({ x, y, hold: 0 });
+        S.sel = { r: S.active, i: route.pts.length - 1 };
+      });
+    }
+    draw();
+  } else if (cursor && e.key.startsWith('Arrow')) {
+    const step = CELL * (e.shiftKey ? 4 : 1);
+    cursor[0] += e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+    cursor[1] += e.key === 'ArrowDown' ? -step : e.key === 'ArrowUp' ? step : 0;
+    draw();
+  } else return;
+  e.preventDefault(); e.stopPropagation();
+};
+
+let running = false;
+async function stressTest() {
+  if (running || !S.pack || !plan().routes.some(r => r.pts.length >= 2)) return;
+  running = true; stopPlay();
+  const controls = document.querySelector<HTMLElement>('.controls')!;
+  const stage = document.querySelector<HTMLElement>('.stage')!;
+  controls.inert = stage.inert = true;
+  $('runStatus').textContent = 'Checking historical rounds…';
+  $('runStatus').classList.add('processing');
+  try {
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    S.focus = -1; $('focus').textContent = '';
+    recompute(); showPanel('read');
+    const warning = firstWarning();
+    $('runStatus').textContent = S.A ? 'Stress test complete' : 'Insufficient evidence';
+    if (warning && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setT(Math.max(0, warning.s - 5));
+      playTo(warning.s, false);
+    } else setT(warning?.s ?? 0);
+  } finally {
+    running = false; controls.inert = stage.inert = false;
+    $('runStatus').classList.remove('processing');
+  }
+}
+$('stress').onclick = () => void stressTest();
+
+const demoSteps = [
+  ['Run the timed opening against 48 synthetic defensive rounds. Try editing any waypoint to see the read update.', 'Run stress test'],
+  ['Inspect a supporting round at the exposure second. Use Clean and Unclear to check where the evidence differs.', 'Inspect evidence'],
+  ['Test a slower opening on the same observed rounds and inspect the disagreements.', 'Compare openings'],
+  ['See a counterexample. Replay a historical round where one plan passed an observed moment that caught the other.', 'Replay disagreement'],
+  ['Return to the map to edit either plan, or download the preparation brief from Read.', 'Finish'],
+] as const;
+let guideStep = 0;
+function renderGuide() {
+  const [instruction, label] = demoSteps[guideStep];
+  $('guideText').textContent = instruction;
+  $('guideNext').textContent = label;
+}
+$('demo').onclick = async () => {
+  const select = $<HTMLSelectElement>('pack');
+  const scenario = 'synthetic/synthetic_0.json';
+  if (![...select.options].some(option => option.value === scenario)) return;
+  select.value = scenario;
+  if (S.packPath !== scenario) await loadPack(scenario);
+  if (S.packPath !== scenario) return;
+  stopPlay(); camera.reset(); S.focus = -1; $('focus').textContent = '';
+  // Fresh presets are isolated from the user's saved plans until explicitly edited.
+  const opening = S.plans.find(p => p.id === guidePlans?.opening)
+    ?? clonePlan(SYNTHETIC_PRESETS[0], 'Demo · A long-lane rush');
+  const alternate = S.plans.find(p => p.id === guidePlans?.alternate)
+    ?? clonePlan(SYNTHETIC_PRESETS[2], 'Demo · B slow default');
+  if (!S.plans.includes(opening)) S.plans.push(opening);
+  if (!S.plans.includes(alternate)) S.plans.push(alternate);
+  S.planId = opening.id; S.cmpId = ''; S.active = 0; S.sel = null;
+  guidePlans = { opening: opening.id, alternate: alternate.id };
+  S.filters = { recency: 'all', outcome: 'all', fresh: false };
+  $<HTMLSelectElement>('fRecency').value = $<HTMLSelectElement>('fOutcome').value = 'all';
+  freshBox.checked = false; renderPlanControls(); recompute(); setT(0); showPanel('read');
+  guideStep = 0; renderGuide(); $('guide').hidden = false;
+  $('guideNext').focus();
+};
+let guidePlans: { opening: string; alternate: string } | null = null;
+$('guideClose').onclick = () => { $('guide').hidden = true; $('demo').focus(); };
+$('guideNext').onclick = async () => {
+  if (running) return;
+  if (guideStep === 0) await stressTest();
+  else if (guideStep === 1) {
+    $('encounter').click();
+    showPanel('evidence');
+  } else if (guideStep === 2) {
+    S.focus = -1; $('focus').textContent = '';
+    if (guidePlans && S.plans.some(p => p.id === guidePlans!.alternate)) S.cmpId = guidePlans.alternate;
+    renderPlanControls(); recompute(); showPanel('compare');
+  } else if (guideStep === 3) {
+    const disagreement = S.cmp?.rounds.find(round => round.a !== round.b);
+    if (disagreement && disagreement.index !== S.focus) {
+      focusRound(disagreement.index, disagreement.aAt ?? disagreement.bAt ?? 0);
+    } else if (!disagreement) {
+      toast('No disagreement with the current plans and filters');
+    }
+  } else { $('guideClose').click(); return; }
+  guideStep++;
+  renderGuide();
+};
 
 window.addEventListener('keydown', e => {
+  if (running || !S.pack) return;
+  if (e.key === 'Escape' && $('mapFull').getAttribute('aria-pressed') === 'true') { expandMap(); $('mapFull').focus(); return; }
   const tag = (e.target as HTMLElement).tagName; if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undoRedo(e.shiftKey); return; }
@@ -619,7 +896,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'h' || e.key === 'H') holdSel();
   else if (e.key === 'n' || e.key === 'N') addPlayer();
   else if (/^[1-5]$/.test(e.key)) { const i = Number(e.key) - 1; if (i < plan().routes.length) { S.active = i; S.sel = null; renderRouteBar(); draw(); } }
-  else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  else if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A') { e.preventDefault(); playBtn.click(); }
   else if (e.key === 'ArrowRight') setT(S.t + (e.shiftKey ? 5 : 1));
   else if (e.key === 'ArrowLeft') setT(S.t - (e.shiftKey ? 5 : 1));
   else if (e.key === '?') helpDlg.hidden = !helpDlg.hidden;
@@ -628,7 +905,9 @@ window.addEventListener('keydown', e => {
 window.addEventListener('resize', () => { S.floor = null; draw(); if (S.panel === 'read') renderRead(); if (S.panel === 'compare') renderCompare(); });
 window.addEventListener('error', ev => toast(`Something went wrong: ${ev.message}`));
 window.addEventListener('hashchange', () => {
-  const sel = $<HTMLSelectElement>('pack'), want = decodeURIComponent(location.hash.slice(1));
+  const sel = $<HTMLSelectElement>('pack');
+  let want: string;
+  try { want = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   if (want !== S.packPath && [...sel.options].some(o => o.value === want)) { sel.value = want; void loadPack(want); }
 });
 void loadIndex();

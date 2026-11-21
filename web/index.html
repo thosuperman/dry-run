@@ -9,12 +9,19 @@
 </head>
 <body>
   <header class="bar">
-    <div class="brand">
-      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2 22 12 12 22 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 12h10M12 7v10" stroke="currentColor" stroke-width="1.5" opacity=".6"/></svg></span>
-      <div><div class="name">Dry Run</div><div class="tag">Rehearse your execute against their real rounds</div></div>
+    <div class="masthead">
+      <a class="brand" href="./" aria-label="Dry Run home">
+        <span class="logo" aria-hidden="true"><i></i></span>
+        <span class="name">DRY<span>RUN</span></span>
+      </a>
+      <span class="workspace-name">Tactical scouting</span>
+      <div class="mast-actions">
+        <span id="mode" class="chip">Loading…</span>
+        <button id="demo" type="button">Guided demo</button>
+        <button id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Help">?</button>
+      </div>
     </div>
     <div class="controls">
-      <span id="mode" class="chip">Loading…</span>
       <label class="field"><span>Opponent · map</span><select id="pack" aria-label="Opponent and map"></select></label>
       <label class="field"><span>Plan</span>
         <span class="planbox"><select id="planSel" aria-label="Plan"></select><input id="planName" aria-label="Plan name" hidden maxlength="60" /></span></label>
@@ -28,37 +35,53 @@
       <div class="btns">
         <button id="undo" title="Undo (Ctrl/⌘ Z)" aria-label="Undo">↶</button>
         <button id="redo" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo">↷</button>
-        <button id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Help">?</button>
       </div>
+      <button id="stress" class="primary" disabled><span aria-hidden="true">▶</span> Run stress test</button>
+    </div>
+    <div id="guide" class="guide" hidden aria-label="Guided demo">
+      <span id="guideText" role="status"></span>
+      <button id="guideNext" class="primary">Continue</button>
+      <button id="guideClose" aria-label="Close guided demo">✕</button>
     </div>
   </header>
 
   <main class="layout">
     <section class="stage">
+      <div class="stage-head"><div><p class="kicker">Tactical workspace</p><h1 id="mapName">Opponent map</h1></div>
+        <div class="map-tools" aria-label="Map controls">
+          <button id="density" aria-pressed="false" title="Show observed defender density">Density</button>
+          <button id="lines" aria-pressed="true" title="Show encounter links in round replay">Links</button>
+          <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
+          <button id="resetView" title="Reset zoom and pan">Fit</button>
+          <button id="mapFull" aria-pressed="false" title="Expand map">Expand</button>
+        </div>
+      </div>
       <div id="routebar" class="routebar"></div>
       <div class="mapwrap">
-        <canvas id="map" aria-label="Tactical map. Click to add waypoints, drag to move, right-click to delete."></canvas>
+        <canvas id="map" aria-label="Tactical map. Click to add waypoints, drag to move, right-click to delete. Shift-drag to pan. Keyboard map editing is available from Help." tabindex="0"></canvas>
         <div id="mapOverlay" class="overlay" hidden></div>
-        <div class="youattack">You attack · they defend</div>
+        <div class="map-caption"><span id="mapContext">Historical defense</span><span id="zoomLevel">100%</span></div>
+        <button id="encounter" class="map-encounter" hidden></button>
       </div>
       <div class="legend">
-        <span><i class="sw red"></i>caught in ≥ 50% of their rounds</span>
+        <span><i class="sw red"></i>≥ 50% exposure</span>
         <span><i class="sw amber"></i>25–50%</span>
         <span><i class="sw green"></i>&lt; 25%</span>
         <span><i class="sw grey"></i>not enough evidence</span>
-        <span class="hint">Click: add waypoint · Drag: move · Right-click: delete · Double-click: hold +3 s</span>
+        <span class="hint">Click to plot · Drag to edit · Shift-drag to pan</span>
       </div>
     </section>
 
-    <aside class="side">
-      <nav class="tabs main" role="tablist">
-        <button role="tab" data-panel="read" class="on">Read</button>
-        <button role="tab" data-panel="evidence">Evidence <b id="evCount"></b></button>
-        <button role="tab" data-panel="compare">Compare</button>
-        <button role="tab" data-panel="self" id="selfTab">Self-scout</button>
+    <aside class="side" aria-label="Scouting intelligence">
+      <div class="side-head"><p class="kicker">Scouting intelligence</p><span id="runStatus" role="status">Historical review</span></div>
+      <nav class="tabs main" role="tablist" aria-label="Analysis views">
+        <button role="tab" data-panel="read" id="tab-read" aria-controls="panel-read" aria-selected="true" class="on">Read</button>
+        <button role="tab" data-panel="evidence" id="tab-evidence" aria-controls="panel-evidence" aria-selected="false">Evidence <b id="evCount"></b></button>
+        <button role="tab" data-panel="compare" id="tab-compare" aria-controls="panel-compare" aria-selected="false">Compare</button>
+        <button role="tab" data-panel="self" id="tab-self" aria-controls="panel-self" aria-selected="false">Self-scout</button>
       </nav>
-      <div id="panel-read" class="panel"></div>
-      <div id="panel-evidence" class="panel" hidden>
+      <div id="panel-read" role="tabpanel" aria-labelledby="tab-read" class="panel"></div>
+      <div id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence" class="panel" hidden>
         <div class="filters">
           <label>Recency <select id="fRecency"><option value="all">All rounds</option><option value="30">Latest 30</option><option value="15">Latest 15</option></select></label>
           <label>Outcome <select id="fOutcome"><option value="all">Any</option><option value="won">They won</option><option value="lost">They lost</option></select></label>
@@ -69,13 +92,14 @@
         <ol id="evidence" class="evidence"></ol>
         <div id="roundDetail" class="detail" hidden></div>
       </div>
-      <div id="panel-compare" class="panel" hidden></div>
-      <div id="panel-self" class="panel" hidden></div>
+      <div id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" class="panel" hidden></div>
+      <div id="panel-self" role="tabpanel" aria-labelledby="tab-self" class="panel" hidden></div>
       <div id="notice" class="notice"></div>
       <div class="notice">Dry Run is independent of Riot Games and does not represent its views. Riot Games and its game properties are trademarks of Riot Games, Inc.</div>
     </aside>
 
     <section class="timeline">
+      <div class="timeline-title"><span class="kicker">Exposure timeline</span><span class="small muted">Shaded bars show unresolved rounds</span></div>
       <div class="tl-head">
         <button id="play" aria-label="Play">▶</button>
         <input id="scrub" type="range" min="0" max="89" value="0" aria-label="Round time" />
@@ -91,6 +115,8 @@
       <h3>Keyboard shortcuts</h3>
       <dl>
         <dt>Click map</dt><dd>Add waypoint to the selected player</dd>
+        <dt>Shift-drag / + / −</dt><dd>Pan or zoom the map</dd>
+        <dt>Map keyboard editor</dt><dd>Focus map, press Enter to start, use arrows to aim and Enter to plot</dd>
         <dt>Drag waypoint</dt><dd>Move it (times follow the pace)</dd>
         <dt>Right-click / Delete</dt><dd>Remove waypoint</dd>
         <dt>Double-click / H</dt><dd>Hold 3 s at waypoint</dd>
@@ -105,7 +131,7 @@
       <button id="helpClose">Close</button>
     </div>
   </div>
-  <div id="toast" class="toast" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

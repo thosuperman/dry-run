@@ -158,3 +158,73 @@ test('standalone judge build opens from disk with offline networking', async ({ 
   await page.locator('#pack').selectOption({ index: 1 });
   await expect(page.locator('#panel-read')).toContainText('Team Cirrus');
 });
+
+test('guided demo runs the model, opens exact evidence and compares the alternate', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await page.getByRole('button', { name: 'Guided demo' }).click();
+  const guide = page.locator('#guide');
+  await expect(guide).toContainText('48 synthetic defensive rounds');
+  await guide.getByRole('button', { name: 'Run stress test' }).click();
+  await expect(page.locator('#runStatus')).toHaveText('Stress test complete');
+  await expect(page.locator('#clock')).toHaveText('0:10');
+  await guide.getByRole('button', { name: 'Inspect evidence' }).click();
+  await expect(page.locator('#roundDetail')).toBeVisible();
+  await expect(page.locator('#mapContext')).toHaveText('Selected round replay');
+  await guide.getByRole('button', { name: 'Compare openings' }).click();
+  await expect(page.locator('#panel-compare table')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Compare' })).toHaveAttribute('aria-selected', 'true');
+  await guide.getByRole('button', { name: 'Replay disagreement' }).click();
+  await expect(page.locator('#focus')).toContainText('Replaying one round');
+  await guide.getByRole('button', { name: 'Finish' }).click();
+  await expect(guide).toBeHidden();
+});
+
+test('map camera zooms, pans without editing, displays density and expands', async ({ page }) => {
+  await open(page);
+  const route = page.locator('.routebar .player.on');
+  const before = await route.textContent();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(page.locator('#zoomLevel')).toHaveText('125%');
+  const b = await mapBox(page);
+  await page.keyboard.down('Shift');
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 45, b.y + b.height / 2 + 10);
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect(route).toHaveText(before!);
+  await page.getByRole('button', { name: 'Fit', exact: true }).click();
+  await expect(page.locator('#zoomLevel')).toHaveText('100%');
+  await page.getByRole('button', { name: 'Density' }).click();
+  await expect(page.locator('#mapContext')).toHaveText('Observed defender density');
+  await page.getByRole('button', { name: 'Expand', exact: true }).click();
+  await expect(page.locator('.stage')).toHaveClass(/expanded/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.stage')).not.toHaveClass(/expanded/);
+});
+
+test('keyboard map editor plots and a thin sample withholds the stress-test read', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  const map = page.locator('#map');
+  await map.focus();
+  for (const key of ['Enter', 'Enter', 'Shift+ArrowLeft', 'Enter']) await map.press(key);
+  await expect(page.locator('#stress')).toBeEnabled();
+  await page.getByRole('tab', { name: /Evidence/ }).click();
+  await page.locator('#fRecency').selectOption('15');
+  await page.locator('#fOutcome').selectOption('won');
+  await page.locator('#stress').click();
+  await expect(page.locator('#runStatus')).toHaveText('Insufficient evidence');
+  await expect(page.locator('#panel-read')).toContainText('Not enough history');
+});
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 800 }, { width: 834, height: 1112 }]) {
+  test(`workspace fits ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await open(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    const chart = await page.locator('#chart').boundingBox();
+    if (viewport.width === 1920) expect(chart!.y + chart!.height).toBeLessThan(viewport.height);
+  });
+}
