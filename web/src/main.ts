@@ -200,11 +200,25 @@ function view() {
 }
 function drawFloor(v: ReturnType<typeof view>) {
   const c = document.createElement('canvas'); c.width = Math.round(v.w * v.dpr); c.height = Math.round(v.h * v.dpr);
-  const g = c.getContext('2d')!; g.scale(v.dpr, v.dpr);
-  const s = CELL * v.sc + 0.6;
-  g.fillStyle = '#1b2433';
-  for (const id of S.pack!.map.walk) { const [x, y] = cellXY(id); const [px, py] = v.toPx(x - CELL / 2, y + CELL / 2); g.fillRect(px, py, s, s); }
-  g.strokeStyle = 'rgba(120,150,190,.06)'; g.lineWidth = 1;            // subtle tactical grid
+  const g = c.getContext('2d')!;
+  // 1 pixel per map cell, then a smooth upscale + threshold: rounded, crisp outlines instead of blocky squares
+  const ids = S.pack!.map.walk.map(id => cellXY(id));
+  const xs = ids.map(p => p[0]), ys = ids.map(p => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), cw = Math.round((Math.max(...xs) - x0) / CELL) + 3, ch = Math.round((Math.max(...ys) - y0) / CELL) + 3;
+  const lo = document.createElement('canvas'); lo.width = cw; lo.height = ch;
+  const lg = lo.getContext('2d')!; lg.fillStyle = '#fff';
+  for (const [x, y] of ids) lg.fillRect(Math.round((x - x0) / CELL) + 1, ch - 1 - (Math.round((y - y0) / CELL) + 1), 1, 1);
+  const [px0, py0] = v.toPx(x0 - 1.5 * CELL, y0 - 1.5 * CELL), [px1, py1] = v.toPx(x0 + (cw - 1.5) * CELL, y0 + (ch - 1.5) * CELL);
+  const mask = document.createElement('canvas'); mask.width = c.width; mask.height = c.height;
+  const mg = mask.getContext('2d')!; mg.imageSmoothingEnabled = true; mg.imageSmoothingQuality = 'high';
+  mg.drawImage(lo, px0 * v.dpr, py1 * v.dpr, (px1 - px0) * v.dpr, (py0 - py1) * v.dpr);
+  const img = mg.getImageData(0, 0, mask.width, mask.height), d = img.data;
+  for (let i = 3; i < d.length; i += 4) { const on = d[i] > 110; d[i - 3] = 27; d[i - 2] = 36; d[i - 1] = 51; d[i] = on ? 255 : 0; }
+  mg.putImageData(img, 0, 0);
+  g.save(); g.shadowColor = 'rgba(74,168,255,.35)'; g.shadowBlur = 6 * v.dpr; g.drawImage(mask, 0, 0); g.restore();
+  g.drawImage(mask, 0, 0);
+  g.scale(v.dpr, v.dpr);
+  g.strokeStyle = 'rgba(120,150,190,.05)'; g.lineWidth = 1;               // subtle tactical grid
   for (let gx = 0; gx < v.w; gx += 40) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, v.h); g.stroke(); }
   for (let gy = 0; gy < v.h; gy += 40) { g.beginPath(); g.moveTo(0, gy); g.lineTo(v.w, gy); g.stroke(); }
   S.floor = c; S.floorKey = `${S.packPath}|${c.width}x${c.height}`;
