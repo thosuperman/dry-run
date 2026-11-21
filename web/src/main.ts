@@ -1,4 +1,4 @@
-import { CELL, cellXY, DEFAULT_ABSTAIN, evaluate, evidence, HistRound, Pack, SecondResult } from './model';
+import { CELL, cellXY, DEFAULT_ABSTAIN, evaluate, exposureBounds, evidence, HistRound, Pack, SecondResult } from './model';
 import { arrival, clonePlan, History, loadPlans, newPlan, newRoute, PACES, Plan, routeEnd, savePlans, timed } from './plan';
 import { SYNTHETIC_PRESETS } from './presets';
 import { OwnResult, roundToPlan, scoutOwn } from './selfscout';
@@ -49,7 +49,8 @@ async function loadIndex() {
   }
   if (!sel.options.length) { overlay('No opponent packs found. Run <code>dryrun synthetic</code> to create the demo packs.'); return; }
   sel.onchange = () => loadPack(sel.value);
-  const fromHash = decodeURIComponent(location.hash.slice(1));
+  let fromHash = '';
+  try { fromHash = decodeURIComponent(location.hash.slice(1)); } catch { /* malformed bookmark: use default */ }
   if ([...sel.options].some(o => o.value === fromHash)) sel.value = fromHash;
   await loadPack(sel.value);
 }
@@ -102,7 +103,7 @@ function evalPlan(pl: Plan): Eval | null {
   const combined = evaluate(p, S.vis, tr, DEFAULT_ABSTAIN, S.rounds);
   const perRoute = pl.routes.map(r => (r.pts.length >= 2 ? evaluate(p, S.vis, [timed(r)], DEFAULT_ABSTAIN, S.rounds) : []));
   const end = combined.length - 1;
-  const curve = combined.map(r => ({ s: r.s, caught: r.cumulative ?? 0, lo: r.cumulative ?? 0, hi: r.cumulative ?? 0 }));
+  const curve = combined.flatMap(r => r.cumulative === null ? [] : [{ s: r.s, caught: r.cumulative, lo: r.cumulative, hi: r.cumulative }]);
   return { combined, perRoute, curve, ev: evidence(p, combined, S.rounds), end };
 }
 
@@ -364,7 +365,7 @@ function drawCurve(cv: HTMLCanvasElement, curves: { c: CurvePoint[]; color: stri
   const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   const g = cv.getContext('2d')!; g.scale(dpr, dpr);
-  const n = Math.max(1, ...curves.map(c => c.c.length - 1)), L = 34, B = 16, W = r.width - L - 8, H = r.height - B - 8;
+  const n = Math.max(1, ...curves.map(series => series.c.at(-1)?.s ?? 0)), L = 34, B = 16, W = r.width - L - 8, H = r.height - B - 8;
   const X = (s: number) => L + (s / n) * W, Y = (v: number) => 6 + (1 - v) * H;
   g.strokeStyle = '#1f2937'; g.fillStyle = '#8b98a8'; g.font = '10px ui-sans-serif, system-ui';
   for (const v of [0, 0.5, 1]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(L + W, Y(v)); g.stroke(); g.fillText(pct(v), 2, Y(v) + 3); }
@@ -398,27 +399,45 @@ function renderRead() {
   const worst = conf.reduce<SecondResult | null>((m, r) => (!m || r.share! > m.share! ? r : m), null);
   const who = (r: SecondResult) => { const ri = A.perRoute.findIndex(pr => pr[r.s] && !pr[r.s].abstain && (pr[r.s].share ?? 0) >= 0.5); return ri >= 0 ? pl.routes[ri].name : 'the group'; };
   const big = hot
-    ? `<div class="big">${hot.lo! >= 0.5 ? 'Likely' : 'Possibly'} seen by <span class="red">${fmt(hot.s)}</span></div><p>At that moment a defender was within 8 m of, or had an established sightline to, ${who(hot)} in <b>${hot.exposed} of ${hot.exposed + hot.safe}</b> fully observed rounds (${pct(hot.share!)}, 95% CI ${pct(hot.lo!)}–${pct(hot.hi!)}).</p>`
-    : worst ? `<div class="big">No moment above 50%</div><p>Highest exposure is ${pct(worst.share!)} at ${fmt(worst.s)} (${worst.exposed} of ${worst.exposed + worst.safe} rounds, CI ${pct(worst.lo!)}–${pct(worst.hi!)}).</p>`
+    ? `<div class="big">${hot.lo! >= 0.5 ? 'Likely' : 'Possibly'} seen by <span class="red">${fmt(hot.s)}</span></div><p>At that moment a defender was within 8 m of, or had an established sightline to, ${esc(who(hot))} in <b>${hot.exposed} of ${hot.exposed + hot.safe}</b> classifiable rounds (${pct(hot.share!)}, 95% CI ${pct(hot.lo!)}–${pct(hot.hi!)}).</p>`
+    : worst ? `<div class="big">No supported early warning</div><p>Highest exposure is ${pct(worst.share!)} at ${fmt(worst.s)} (${worst.exposed} of ${worst.exposed + worst.safe} rounds, CI ${pct(worst.lo!)}–${pct(worst.hi!)}).</p>`
     : `<div class="big abstain">Not enough evidence along this route</div>`;
+  const reference = hot ?? worst;
+  const bounds = reference && exposureBounds(reference);
+  const sensitivity = reference && bounds ? `<p class="small"><b>Missing-position check at ${fmt(reference.s)}.</b>
+    Across all ${bounds.total} eligible rounds, exposure could range from ${pct(bounds.low)} to ${pct(bounds.high)}
+    depending on the ${reference.unknown} unresolved. One observed defender can establish exposure.
+    A clear result requires observing every defender.</p>` : '';
   const last = A.curve[A.curve.length - 1];
   const caughtObs = A.ev.filter(e => e.kind === 'supports').length, clean = A.ev.filter(e => e.kind === 'contradicts').length;
-  const curve = `<div class="sub-h">${p.calib.synthetic ? 'Synthetic model' : 'Model estimate'}: chance the first fight has started, by time</div><canvas id="curveA" class="curve"></canvas>
-    <div class="small muted">By ${fmt(A.end)}: <b>${pct(last.caught)}</b>. ${p.calib.synthetic ? 'Demo weights, not fitted.' : 'Fitted on earlier matches; out of sample it improves log-loss by 1.5% over the opponent\'s own timing.'} Observed directly: the route was sighted in <b>${caughtObs}</b> rounds and stayed clear while fully observed in <b>${clean}</b>; ${S.rounds.length - caughtObs - clean} rounds can't tell.</div>`;
+  const curve = !last ? '<p class="small">First-contact probability unavailable for this pack.</p>' : `<div class="sub-h">${p.calib.synthetic ? 'Synthetic model' : 'Model estimate'}: chance the first fight has started, by time</div><canvas id="curveA" class="curve"></canvas>
+    <div class="small muted">By ${fmt(A.end)}: <b>${pct(last.caught)}</b>. ${p.calib.synthetic ? 'Demo weights, not fitted.' : 'Fitted on earlier matches; out of sample it improves log-loss by 1.3% over the opponent\'s own timing.'} The exposure rule flagged the route in <b>${caughtObs}</b> rounds and stayed clear while fully observed in <b>${clean}</b>; ${S.rounds.length - caughtObs - clean} rounds can't tell.</div>`;
   const players = pl.routes.map((r, i) => { const rr = A.perRoute[i]; if (!rr?.length) return '';
     const f = rr.find(x => !x.abstain && !x.weak && x.share !== null && x.share >= 0.5);
-    return `<li><i style="background:${r.color}"></i>${esc(r.name)}: ${f ? `first above 50% at <b>${fmt(f.s)}</b> (${pct(f.share!)})` : 'never above 50%'}</li>`; }).join('');
+    return `<li><i style="background:${r.color}"></i>${esc(r.name)}: ${f ? `first above 50% at <b>${fmt(f.s)}</b> (${pct(f.share!)})` : 'no supported early warning'}</li>`; }).join('');
   const abst = R.filter(r => r.abstain).length, warn = R.filter(r => r.warn).length, weak = R.filter(r => r.weak).length;
   const notes: string[] = [];
   if (abst) notes.push(`<li class="abstain">${abst} s withheld: ${esc(R.find(r => r.abstain)!.reason ?? '')}.</li>`);
-  if (warn) notes.push(`<li>${warn} s where at least half of their rounds have a defender unobserved; those rounds are left out, never counted as safe.</li>`);
+  if (warn) notes.push(`<li>${warn} s where at least half of eligible rounds are unresolved.</li>`);
   if (weak) notes.push(`<li>${weak} s after 0:40, where the out-of-sample check found no skill. Shown faded.</li>`);
   const pn = p.patch_notes?.at(-1);
   if (pn) { const stale = staleRounds(S.rounds, pn.patch).length;
     if (stale) notes.push(`<li class="warnline"><b>Evidence freshness.</b> ${stale} of ${S.rounds.length} rounds predate patch ${esc(pn.patch)} (${esc(pn.status ?? 'recorded change')}: ${esc(pn.change)}). Possible relevance only: utility timings in those rounds may not repeat. <a href="#" id="freshLink">Use only newer rounds</a></li>`); }
-  const est = '';
-  el.innerHTML = `${head}${big}${curve}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}${est}`;
-  drawCurve($<HTMLCanvasElement>('curveA'), [{ c: A.curve, color: '#4aa8ff', label: pl.name }]);
+
+  el.innerHTML = `${head}${big}${sensitivity}${curve}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}<button id="brief">Download preparation brief</button>`;
+  $('brief').onclick = () => {
+    const dataLabel = p.mode === 'synthetic' ? 'Synthetic demonstration data' : 'Restricted GRID data · local use only';
+    const body = [pl.name, dataLabel, el.querySelector('.eyebrow')!.textContent,
+      'Filters: recency=' + S.filters.recency + ', outcome=' + S.filters.outcome + ', newer patch only=' + S.filters.fresh,
+      ...Array.from(el.querySelectorAll('.big, p, .players li, .notes li'), node => node.textContent),
+      'Supporting rounds: ' + caughtObs + '. Clear rounds: ' + clean + '. Unclear: ' + (S.rounds.length - caughtObs - clean) + '.',
+      'Historical exposure describes defender positions during other attacks. It cannot establish whether this plan will win.'
+    ].join('\n\n');
+    const url = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'dry-run-preparation.txt'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  if (last) drawCurve($<HTMLCanvasElement>('curveA'), [{ c: A.curve, color: '#4aa8ff', label: pl.name }]);
   const fl = document.getElementById('freshLink'); if (fl) fl.onclick = e => { e.preventDefault(); freshBox.checked = true; S.filters.fresh = true; recompute(); showPanel('evidence'); };
 }
 
@@ -479,8 +498,17 @@ function renderCompare() {
     <p class="small">Both plans are judged at the same moments of the same rounds, only where every defender is observed, so blind spots hide both equally. Exact McNemar test on the ${c.onlyA + c.onlyB} rounds where they disagree: p = ${c.pValue < 0.001 ? '< 0.001' : c.pValue.toFixed(3)}. One horizon (${fmt(c.horizon)}), one test. ${c.excluded} rounds had fewer than 3 fully observed moments and were left out.</p>
     <p class="small muted">This compares what their defenders were already doing in past rounds. It is not a causal effect: they were reacting to other attacks.</p>
     <div class="sub-h">Rounds where the plans disagree</div><ol class="evidence" id="discList"></ol>`;
-  const sh = (E: Eval) => E.combined.slice(0, c.horizon + 1).map(x => ({ s: x.s, caught: x.share ?? 0, lo: x.lo ?? x.share ?? 0, hi: x.hi ?? x.share ?? 0 }));
-  drawCurve($<HTMLCanvasElement>('curveAB'), [{ c: sh(A), color: '#4aa8ff', label: a.name }, { c: sh(B), color: '#ffb547', label: b.name }]);
+  const horizon = c.horizon;
+  function segments(evaluation: Eval, color: string, label: string) {
+    const runs: { c: CurvePoint[]; color: string; label: string }[] = [];
+    for (const point of evaluation.combined.slice(0, horizon + 1)) {
+      if (point.abstain || point.share === null || point.lo === null || point.hi === null) continue;
+      if (runs.at(-1)?.c.at(-1)?.s !== point.s - 1) runs.push({ c: [], color, label });
+      runs.at(-1)!.c.push({ s: point.s, caught: point.share, lo: point.lo, hi: point.hi });
+    }
+    return runs;
+  }
+  drawCurve($<HTMLCanvasElement>('curveAB'), [...segments(A, '#4aa8ff', a.name), ...segments(B, '#ffb547', b.name)]);
   const dl = $('discList');
   const disc = c.rounds.filter(r => r.a !== r.b);
   if (!disc.length) dl.innerHTML = '<li class="empty">The plans agree on every compared round.</li>';
@@ -494,7 +522,7 @@ function renderSelf() {
   const el = $('panel-self'), p = S.pack!;
   if (!p.own?.rounds.length) { el.innerHTML = '<div class="big">No own rounds in this pack</div>'; return; }
   if (!S.own) S.own = p.own.rounds.map(o => scoutOwn(p, S.vis, o));
-  const R = S.own, ev = R.filter(r => r.results.length), fl = ev.filter(r => r.flag !== null);
+  const R = S.own, ev = R.filter(r => r.peak !== null), fl = ev.filter(r => r.flag !== null);
   const med = (v: number[]) => (v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] : null);
   const mf = med(fl.map(r => r.flag!));
   const kind = (k: string) => ev.filter(r => r.contactKind === k);
@@ -502,7 +530,7 @@ function renderSelf() {
   const exp = kind('expected'), sur = kind('surprise');
   el.innerHTML = `<div class="eyebrow">${esc(p.own.team)}'s last ${R.length} attack rounds on ${esc(p.map.name)} vs ${esc(p.team.name)}'s history</div>
     <div class="big">${fl.length} of ${ev.length} would have been flagged</div>
-    <p>${mf !== null ? `Median flag at <b>${fmt(mf)}</b>, before the real first fight. ` : ''}Each of your rounds is replayed exactly as recorded against ${esc(p.team.name)}'s defensive rounds from <i>other</i> series, so a round never meets its own defenders.</p>
+    <p>${mf !== null ? `Median flag at <b>${fmt(mf)}</b>, before the real first fight. ` : ''}Each of your rounds is replayed exactly as recorded against ${esc(p.team.name)}'s defensive rounds from <i>other</i> series, which can include later matches. ${R.length - ev.length} rounds had no usable estimate.</p>
     <table class="cmp"><tr><th>First real fight came from…</th><th>Rounds</th><th>Opening duel won</th><th>Round won</th></tr>
       <tr><th>a spot their history shows as watched</th><td>${exp.length}</td><td>${rate(exp, r => r.round.opening)}</td><td>${rate(exp, r => r.round.won)}</td></tr>
       <tr><th>a spot their history does not show</th><td>${sur.length}</td><td>${rate(sur, r => r.round.opening)}</td><td>${rate(sur, r => r.round.won)}</td></tr></table>
@@ -513,7 +541,7 @@ function renderSelf() {
   for (const { r, i } of order) {
     const o = r.round, li = document.createElement('li');
     const tag = r.contactKind === 'surprise' ? '<span class="tagp sur">surprise</span>' : r.contactKind === 'expected' ? '<span class="tagp exp">expected</span>' : '';
-    const head = !r.results.length ? 'Not enough opponent history' : r.flag !== null ? `Flagged at ${fmt(r.flag)} (${pct(r.flagShare!)})` : `Never above 50%${r.peak !== null ? ` (peak ${pct(r.peak)})` : ''}`;
+    const head = !r.results.length ? 'Not enough opponent history' : r.peak === null ? 'Insufficient observed positions' : r.flag !== null ? `Flagged at ${fmt(r.flag)} (${pct(r.flagShare!)})` : `Never above 50%${r.peak !== null ? ` (peak ${pct(r.peak)})` : ''}`;
     li.innerHTML = `<div class="t">${head} ${tag}</div><div class="m">vs ${esc(o.vs)} · ${o.date} · first fight ${o.contact !== null ? fmt(o.contact) : '—'} · opening ${o.opening === null ? '—' : o.opening ? 'won' : 'lost'} · round ${o.won ? 'won' : 'lost'}${o.style ? ` · ${esc(o.style)}` : ''}</div>
       <button class="load" data-i="${i}">Load as plan</button>`;
     if (i === S.ownSel) li.classList.add('on');

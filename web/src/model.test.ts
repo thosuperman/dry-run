@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { evaluate, evidence, Pack, routeAt, wilson } from './model';
+import { evaluate, evidence, exposureBounds, Pack, routeAt, wilson } from './model';
 
 const pack: Pack = JSON.parse(readFileSync(new URL('../public/packs/synthetic/synthetic_0.json', import.meta.url), 'utf8'));
 const fixture = JSON.parse(readFileSync(new URL('./__fixtures__/parity.json', import.meta.url), 'utf8'));
@@ -32,4 +32,9 @@ describe('exposure model', () => {
     expect(routeAt([{ x: 0, y: 0, t: 0 }, { x: 100, y: 0, t: 10 }], 5)).toEqual([50, 0]);
     expect(routeAt([{ x: 0, y: 0, t: 0 }, { x: 100, y: 0, t: 10 }], 11)).toBeNull();
   });
+});
+
+it('bounds exposure across unresolved eligible rounds', () => {
+  expect(exposureBounds({exposed: 3, safe: 1, unknown: 6})).toEqual({low: 0.3, high: 0.9, total: 10});
+  expect(exposureBounds({exposed: 0, safe: 0, unknown: 0})).toBeNull();
 });

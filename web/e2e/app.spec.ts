@@ -15,7 +15,7 @@ test('public demo opens on a prepared plan with real numbers and a synthetic-dat
   await open(page);
   await expect(page.locator('#mode')).toHaveText('SYNTHETIC DEMO DATA');
   await expect(page.locator('#panel-read')).toContainText('seen by');
-  await expect(page.locator('#panel-read')).toContainText('fully observed rounds');
+  await expect(page.locator('#panel-read')).toContainText('classifiable rounds');
   await expect(page.locator('#notice')).toContainText('contains no GRID data');
 });
 
@@ -113,5 +113,31 @@ test('self-scout replays our past rounds and loads one as an editable plan', asy
   await panel.locator('#ownList .load').first().click();
   await expect(page.locator('#planSel option:checked')).toContainText('Your team vs');
   await expect(page.locator('.routebar .player')).not.toHaveCount(0);
-  await expect(page.locator('#panel-read')).toContainText('fully observed rounds');
+  await expect(page.locator('#panel-read')).toContainText('classifiable rounds');
+});
+
+test('exports a preparation brief with its evidence and data provenance', async ({ page }) => {
+  await open(page);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download preparation brief' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('dry-run-preparation.txt');
+  const brief = readFileSync((await file.path())!, 'utf8');
+  expect(brief).toContain('Synthetic demonstration data');
+  expect(brief).toContain('classifiable rounds');
+  expect(brief).toContain('Filters:');
+  expect(brief).toContain('Unclear:');
+});
+
+test('a pack without calibration still shows exposure and withholds the probability', async ({ page }) => {
+  await page.route('**/synthetic_0.json', async route => {
+    const response = await route.fetch();
+    const pack = await response.json();
+    pack.calib.w = null;
+    await route.fulfill({ json: pack });
+  });
+  await open(page);
+  await expect(page.locator('#panel-read')).toContainText('First-contact probability unavailable');
+  await expect(page.locator('#panel-read')).toContainText('classifiable rounds');
+  await expect(page.locator('#curveA')).toHaveCount(0);
 });

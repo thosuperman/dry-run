@@ -108,7 +108,7 @@ export function evaluatePoints(pack: Pack, vis: Set<number>, points: [number, nu
     if (eff > 0) { res.share = res.exposed / eff; [res.lo, res.hi] = wilson(res.exposed, eff); }
     const unkShare = usable ? res.unknown / usable : 1;
     res.abstain = eff < abstain.minEffective || unkShare >= abstain.maxUnknownShare;
-    res.reason = eff < abstain.minEffective ? `only ${eff} fully observed rounds here` : unkShare >= abstain.maxUnknownShare ? `${Math.round(unkShare * 100)}% of rounds unobserved here` : undefined;
+    res.reason = eff < abstain.minEffective ? `only ${eff} classifiable rounds here` : unkShare >= abstain.maxUnknownShare ? `${Math.round(unkShare * 100)}% of rounds unobserved here` : undefined;
     if (!res.abstain && unkShare >= abstain.warnUnknownShare) res.warn = `${Math.round(unkShare * 100)}% of their rounds have a defender unobserved at this moment`;
     const w = pack.calib.w;
     if (w) {
@@ -134,4 +134,10 @@ export function evidence(pack: Pack, results: SecondResult[], rounds?: HistRound
     const kind = first ? 'supports' : unknownSec === 0 && safeSec > 0 ? 'contradicts' : 'unclear';
     return { round: h, index: i, kind, first, unknownSec, safeSec };
   });
+}
+
+/** Finite-cohort exposure bounds when every unresolved eligible round could go either way. */
+export function exposureBounds(r: Pick<SecondResult, 'exposed' | 'safe' | 'unknown'>) {
+  const total = r.exposed + r.safe + r.unknown;
+  return total ? { low: r.exposed / total, high: (r.exposed + r.unknown) / total, total } : null;
 }
