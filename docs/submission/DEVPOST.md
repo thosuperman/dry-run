@@ -77,6 +77,14 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
 - **No map geometry.** Sightlines had to be learned from where fights actually happened.
   - With too low a threshold the model fired at round start. The threshold is now tuned on held-out data.
 
+## A data-backed insight for Cloud9
+
+The analysis replays Cloud9's real attack rounds against each opponent's earlier defensive rounds, with no hindsight (388 rounds).
+- **Surprise contacts:** when the first fight came from a position the opponent's history did not show as watched, Cloud9 won the opening duel 33% of the time and the round 41%.
+- **Expected contacts:** 47% and 56%.
+- **Lead time:** flags came a median 8.9 s before the real fight, enough time to change the plan.
+- **Strength of evidence:** suggestive, not conclusive. We report it with the multiple-comparison caveat, and the rounds are one click away for VOD review.
+
 ## Accomplishments we're proud of
 
 - A consistent out-of-sample improvement on every map: +1.5% log-loss (CI 1.3–1.7%) over the opponent's own timing, and +0.6% over proximity alone.

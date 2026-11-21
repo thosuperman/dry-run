@@ -45,6 +45,10 @@ Leak-free, chronological, out-of-sample. The full write-up is in [docs/VALIDATIO
 - **Ranking:** the riskiest 10% of seconds see first contact 1.94× as often as average, against 1.26× for the baseline.
 - **What it does not claim:** round wins, how defenders would react to a route they never faced, or exact contact times. Those are not supported by observational data.
 
+## A data-backed insight for Cloud9 (exploratory)
+
+The analysis replays Cloud9's real attack rounds against each opponent's *earlier* defensive rounds (388 rounds, no hindsight). When the first fight came from a spot the opponent's history did **not** show as watched, Cloud9 won the opening duel **33%** of the time and the round **41%**. When it came from an expected spot, they won the opening duel 47% of the time and the round 56%. Flags arrive a median 8.9 s before the real first fight. The direction is consistent, but no test survives multiple-comparison correction. Treat it as a hypothesis to review in VOD, which Dry Run's evidence view supports. See [docs/INSIGHT_C9.md](docs/INSIGHT_C9.md).
+
 ## Run it
 
 **Public demo (synthetic data, no setup):**
@@ -95,6 +99,8 @@ See [docs/JETBRAINS.md](docs/JETBRAINS.md).
 
 - [Architecture and pack format](docs/ARCHITECTURE.md)
 - [Validation and methodology](docs/VALIDATION.md)
+- [Cloud9 self-scout insight](docs/INSIGHT_C9.md)
+- [Research scripts](research/README.md)
 - [Data policy (GRID licence)](docs/DATA_POLICY.md)
 - [Progress log](docs/PROGRESS.md)
 

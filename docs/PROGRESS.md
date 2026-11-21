@@ -49,7 +49,8 @@
 
 **Known gaps / next**
 
-- [ ] Abstention-rule table (bench rerun in progress) → add to VALIDATION.md.
+- [x] Abstention-rule table added to VALIDATION.md (benchmark rerun reproduced the headline numbers exactly).
+- [x] Cloud9 self-scout insight: docs/INSIGHT_C9.md (exploratory; research/insight_c9.py).
 - [ ] Optional: opponent-response modelling (kNN retrieval of similar attacker paths).
 - [ ] Optional: precompute defender cells in `model.ts` (a good measurable Junie task).
 
@@ -74,5 +75,5 @@
 
 **Critical before submission:**
 1. Real JetBrains usage and evidence (owner).
-2. One documented, data-backed Cloud9 insight from local GRID mode. Planned approach: self-scout C9's own historical attack paths against an opponent's other defensive rounds, and report aggregates only. Next engineering task.
+2. DONE (exploratory): docs/INSIGHT_C9.md. Could be strengthened with a self-scout tab in the UI.
 3. Deploy the synthetic demo; record the video.

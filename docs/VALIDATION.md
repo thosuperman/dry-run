@@ -60,7 +60,16 @@ That figure used both teams' real positions from the **same** round. It measures
   - It barely varies by map (42–50%), role (46–47%), data source (47–48%) or series (38–50%).
 - **Missing data is concentrated in quiet holds and is not random.** Dry Run therefore treats unobserved defenders as *unknown*, never as safe.
 - **Round-level abstention:** 22–56% of evaluation rounds per map had fewer than 15 earlier rounds for that opponent, so no estimate is made for them.
-- **Current per-second abstention rule** (fewer than 10 fully observed rounds, or at least 50% of rounds unobserved): withholds 64% of seconds. Answered seconds show +1.7% skill; withheld seconds +1.4%. **This rule is stricter than the evidence requires. Revisit it before the demo.**
+- **Per-second abstention rule (chosen from the benchmark, rerun 2026-11-21 with identical headline numbers):**
+
+| Rule | Seconds withheld | Skill on answered | Skill on withheld |
+|---|---|---|---|
+| fewer than 5 fully observed rounds | 25.9% | +1.9% | +0.5% |
+| **fewer than 8 (shipped)** | **39.2%** | **+1.8%** | +1.1% |
+| fewer than 10 | 46.2% | +1.8% | +1.2% |
+| fewer than 10, or ≥ 50% of rounds unobserved (v1) | 63.7% | +1.7% | +1.4% |
+
+  The shipped rule answers far more seconds than v1 without losing skill on what it answers. A threshold of 5 would answer more again, but with five rounds the 95% interval is roughly ±35 points, too wide to act on. A high unobserved share is shown as a warning, never as evidence of safety.
 
 ## Failure patterns
 
@@ -84,5 +93,5 @@ That figure used both teams' real positions from the **same** round. It measures
 
 The model provides a small but reproducible, out-of-sample improvement over fair baselines on every map. Most of the value for a coach is the **evidence**: which rounds would have caught the route, which would not, and where the data is silent. The headline accuracy matters less. Product claims are limited to claim B. Before the demo:
 
-1. Revisit the abstention threshold.
-2. Stop showing per-second estimates after 40 s, or label them as weaker there.
+1. Done: abstention threshold revised (table above).
+2. Done: seconds after 0:40 are faded and labelled "beyond validated window".
