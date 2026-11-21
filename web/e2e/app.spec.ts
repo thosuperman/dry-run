@@ -126,6 +126,9 @@ test('exports a preparation brief with its evidence and data provenance', async 
   expect(brief).toContain('Synthetic demonstration data');
   expect(brief).toContain('classifiable rounds');
   expect(brief).toContain('Filters:');
+  expect(brief).toContain('Waypoint schedule');
+  expect(brief).toContain('Exposure across all eligible rounds');
+  expect(brief).toContain('supports: vs');
   expect(brief).toContain('Unclear:');
 });
 

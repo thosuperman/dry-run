@@ -413,14 +413,16 @@ function renderRead() {
     : `<div class="big abstain">Not enough evidence along this route</div>`;
   const reference = hot ?? worst;
   const bounds = reference && exposureBounds(reference);
-  const sensitivity = reference && bounds ? `<p class="small"><b>Missing-position check at ${fmt(reference.s)}.</b>
-    Across all ${bounds.total} eligible rounds, exposure could range from ${pct(bounds.low)} to ${pct(bounds.high)}
-    depending on the ${reference.unknown} unresolved. One observed defender can establish exposure.
-    A clear result requires observing every defender.</p>` : '';
+  const sensitivity = reference && bounds ? `<section class="coverage-read">
+    <div class="coverage-title">Exposure across all eligible rounds <strong>${pct(bounds.low)}–${pct(bounds.high)}</strong></div>
+    <div class="coverage-bar" aria-hidden="true"><i style="width:${bounds.low * 100}%"></i><i style="width:${(bounds.high - bounds.low) * 100}%"></i></div>
+    <p class="small">At ${fmt(reference.s)} · ${reference.exposed} exposed · ${reference.safe} clear · ${reference.unknown} unresolved.
+    The range covers both possible outcomes for every unresolved round.</p>
+    </section>` : '';
   const last = A.curve[A.curve.length - 1];
   const caughtObs = A.ev.filter(e => e.kind === 'supports').length, clean = A.ev.filter(e => e.kind === 'contradicts').length;
   const curve = !last ? '<p class="small">First-contact probability unavailable for this pack.</p>' : `<div class="sub-h">${p.calib.synthetic ? 'Synthetic model' : 'Model estimate'}: chance the first fight has started, by time</div><canvas id="curveA" class="curve"></canvas>
-    <div class="small muted">By ${fmt(A.end)}: <b>${pct(last.caught)}</b>. ${p.calib.synthetic ? 'Demo weights, not fitted.' : 'Fitted on earlier matches; out of sample it improves log-loss by 1.3% over the opponent\'s own timing.'} The exposure rule flagged the route in <b>${caughtObs}</b> rounds and stayed clear while fully observed in <b>${clean}</b>; ${S.rounds.length - caughtObs - clean} rounds can't tell.</div>`;
+    <div class="small muted">By ${fmt(A.end)}: <b>${pct(last.caught)}</b>. ${p.calib.synthetic ? 'Demo weights, not fitted.' : 'The historical benchmark improved first-contact log loss by 1.3% over opponent timing.'} The exposure rule flagged the route in <b>${caughtObs}</b> rounds and stayed clear while fully observed in <b>${clean}</b>; ${S.rounds.length - caughtObs - clean} rounds can't tell.</div>`;
   const players = pl.routes.map((r, i) => { const rr = A.perRoute[i]; if (!rr?.length) return '';
     const f = rr.find(x => !x.abstain && !x.weak && x.share !== null && x.share >= 0.5);
     return `<li><i style="background:${r.color}"></i>${esc(r.name)}: ${f ? `first above 50% at <b>${fmt(f.s)}</b> (${pct(f.share!)})` : 'no supported early warning'}</li>`; }).join('');
@@ -436,10 +438,27 @@ function renderRead() {
   el.innerHTML = `${head}${big}${sensitivity}${curve}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}<button id="brief">Download preparation brief</button>`;
   $('brief').onclick = () => {
     const dataLabel = p.mode === 'synthetic' ? 'Synthetic demonstration data' : 'Restricted GRID data · local use only';
+    const dates = S.rounds.map(r => r.date).filter(Boolean).sort();
+    const schedule = pl.routes.filter(r => r.pts.length >= 2).map(r =>
+      r.name + ' · ' + r.pts.map((point, i) =>
+        fmt(arrival(r, i)) + ' at (' + Math.round(point.x) + ', ' + Math.round(point.y) + ')' +
+        (point.hold ? ' hold ' + point.hold + 's' : '')).join(' → '));
+    const examples = (['supports', 'contradicts', 'unclear'] as const).flatMap(kind => {
+      const match = A.ev.find(e => e.kind === kind);
+      return match ? [kind + ': vs ' + match.round.vs + ' · ' + match.round.date + ' · round ' + match.round.round] : [];
+    });
+    const alternate = cmpPlan(), pair = S.cmp;
+    const comparison = alternate && pair ? [
+      'Compared with ' + alternate.name + ' through ' + fmt(pair.horizon) + '. ' + pair.rounds.length +
+      ' paired rounds. Only primary caught: ' + pair.onlyA + '. Only alternate caught: ' + pair.onlyB + '.'
+    ] : [];
     const body = [pl.name, dataLabel, el.querySelector('.eyebrow')!.textContent,
+      'Evidence dates: ' + dates[0] + ' to ' + dates.at(-1),
+      'Waypoint schedule (map coordinates, cm)\n' + schedule.join('\n'),
       'Filters: recency=' + S.filters.recency + ', outcome=' + S.filters.outcome + ', newer patch only=' + S.filters.fresh,
-      ...Array.from(el.querySelectorAll('.big, p, .players li, .notes li'), node => node.textContent),
+      ...Array.from(el.querySelectorAll('.big, p, .coverage-title, .players li, .notes li'), node => node.textContent),
       'Supporting rounds: ' + caughtObs + '. Clear rounds: ' + clean + '. Unclear: ' + (S.rounds.length - caughtObs - clean) + '.',
+      ...examples, ...comparison,
       'Historical exposure describes defender positions during other attacks. It cannot establish whether this plan will win.'
     ].join('\n\n');
     const url = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }));

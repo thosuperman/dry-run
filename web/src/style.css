@@ -99,3 +99,11 @@ table.cmp td.disc { color: var(--text); font-weight: 700; background: #1a2230; }
 .evidence li .t { padding-right: 96px; }
 .tagp { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
 .tagp.sur { background: #3a1a1c; color: #ffb3b5; } .tagp.exp { background: #10291e; color: #8ff0b8; }
+
+.coverage-read { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); }
+.coverage-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12px; }
+.coverage-title strong { color: #edf4ff; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coverage-bar { display: flex; height: 7px; margin: 9px 0; background: #345f56; border-radius: 4px; overflow: hidden; }
+.coverage-bar i:first-child { background: #ff7377; }
+.coverage-bar i:nth-child(2) { background: repeating-linear-gradient(120deg,#6f7886 0 3px,#414b5c 3px 6px); }
+.coverage-read p { margin: 0; color: var(--muted); }
