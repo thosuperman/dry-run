@@ -14,8 +14,8 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 | # | Requirement | Deliverable | Status |
 |---|---|---|---|
 | 1 | Build or significantly update a working application using at least one JetBrains tool | Dry Run, started 2026-11-21 (after the Nov 17 opening) | ✅ app · ✅ IntelliJ IDEA used: runners, debugger, inspections; logged in `docs/JETBRAINS.md` · 🟡 owner adds IDE screenshots |
-| 2 | Public repo (GitHub, GitLab or Bitbucket) with all source, assets and run instructions | Local git repo, README | 🟡 create the remote, push, make public |
-| 3 | Open-source LICENSE at the root, detected by GitHub | `LICENSE` (MIT) | ✅ file · 🟡 confirm detection after pushing |
+| 2 | Public repo (GitHub, GitLab or Bitbucket) with all source, assets and run instructions | github.com/thosuperman/dry-run (private, pushed 2026-11-21), README | ✅ pushed · 🟡 **switch to public before submitting** |
+| 3 | Open-source LICENSE at the root, detected by GitHub | `LICENSE` (MIT) | ✅ file · ✅ GitHub detects MIT |
 | 4 | Working demo link (website) or judge-accessible build | `web/dist` (static, synthetic only); local GRID mode documented | 🟡 deploy, e.g. Cloudflare Pages or GitHub Pages; free for judges until judging ends |
 | 5 | Text description: features, plus which JetBrains tools did what | `docs/submission/DEVPOST.md` | ✅ text, including the JetBrains paragraph · 🟡 add Junie / Air only if used |
 | 6 | Methodology write-up | `DEVPOST.md` §Methodology, `docs/VALIDATION_REPORT.md` | ✅ |
@@ -39,7 +39,7 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 | Typecheck | `cd web && npx tsc --noEmit` | ✅ |
 | Production build contains no restricted data | Build plugin + e2e test | ✅ |
 | Out-of-sample validation reproducible | `research/bench.py` + `analyze.py` | ✅ v3 re-run; v1 → v2 → v3 comparison in the report |
-| CI | `.github/workflows/ci.yml` | 🟡 runs once the repo is on GitHub |
+| CI | `.github/workflows/ci.yml` | ✅ green on GitHub (data-guard, engine, web) · note: actions still target Node 20 (deprecation warning) |
 
 ## Owner-only actions (in order)
 
@@ -47,7 +47,7 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 2. Take the IDE screenshots listed in `docs/JETBRAINS.md`. Optionally run one Junie or Air task and log it.
 3. Confirm no-training / no-retention settings in any AI tool that touched the data.
 4. Ask organizers (Discord) whether real-data frames may appear in the public video, and whether hosting aggregate outputs is allowed.
-5. Create the GitHub repo, push, make it public, and check the licence detection and the CI run.
+5. ✅ Repo created (private) and pushed; licence detected; CI green. Make it **public** before submitting.
 6. Deploy `web/dist` and put the URL in the README and DEVPOST.md.
 7. Record the video (`VIDEO.md`), upload to YouTube as public, and add the link.
 8. Publish the AI-workflow story and add its URL.

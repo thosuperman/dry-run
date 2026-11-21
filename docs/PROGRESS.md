@@ -23,6 +23,8 @@
 - The in-IDE Vitest run exposed that Vitest collected the Playwright specs. Fixed in `cb044ef`; the command-line "13 passed" had hidden "2 failed files".
 - `.idea/` shareable files committed (`misc.xml` ignored, `workspace.xml` ignored by IDEA).
 
+**Repository:** github.com/thosuperman/dry-run (private), pushed 2026-11-21; CI green on the first run. History audited: no GRID data was ever committed.
+
 **Resume here next session**
 
 - Owner: take the IDE screenshots listed in `docs/JETBRAINS.md` and put them in `docs/screenshots/jetbrains/`.
