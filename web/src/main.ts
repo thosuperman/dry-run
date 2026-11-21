@@ -496,4 +496,8 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('resize', () => { S.floor = null; draw(); if (S.panel === 'read') renderRead(); if (S.panel === 'compare') renderCompare(); });
 window.addEventListener('error', ev => toast(`Something went wrong: ${ev.message}`));
+window.addEventListener('hashchange', () => {
+  const sel = $<HTMLSelectElement>('pack'), want = decodeURIComponent(location.hash.slice(1));
+  if (want !== S.packPath && [...sel.options].some(o => o.value === want)) { sel.value = want; loadPack(want); }
+});
 loadIndex();

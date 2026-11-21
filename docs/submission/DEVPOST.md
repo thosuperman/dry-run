@@ -1,0 +1,121 @@
+# Devpost submission text: Dry Run
+
+**Project name:** Dry Run
+
+**Tagline:** Rehearse your VALORANT execute against the opponent's real defensive rounds — before match day.
+
+**Category:** 1 — VALORANT / Game Changers: Tactical Scouting, Utility Placement & Operator Profiler (own pro-tier scouting innovation)
+
+**Links**
+- Repository: *(fill in after pushing)*
+- Live demo: *(fill in after deploying `web/dist`)*
+- Video: *(fill in after upload)*
+
+---
+
+## Elevator pitch
+
+Every scouting tool tells a coach what the opponent does. None of them tells you whether *your* plan walks straight into it.
+
+In Dry Run you draw the execute: who goes where, at what pace, holding for how long. It is replayed second by second against every real round in which the opponent defended that map. You see how often their defenders already had eyes on your route, with a confidence interval. You also see the exact rounds behind every number: rounds that would have caught you, rounds that stayed clean, and rounds where the data cannot tell.
+
+## Inspiration
+
+- Coaches draw executes on whiteboards and in strategy tools every week. Then they scrub VODs to check whether the plan survives the opponent's setups.
+- The 2026 brief asks for tools that reduce manual VOD review and show evidence behind every tendency, explicitly not a chatbot.
+- We flipped the usual direction: instead of a heatmap of the opponent, the coach's plan becomes the query. Sports analytics did this a decade ago (sketch-a-play systems in the NBA). We found no esports equivalent.
+
+## What it does
+
+- **Tactical workspace.**
+  - Floor plans are reconstructed from where pros actually stood, so no game art is used.
+  - Up to five player routes with pace, start delay and holds.
+  - Drag, delete, undo/redo, keyboard shortcuts, and named plans saved per opponent.
+- **Risk read.**
+  - The route is coloured second by second by the share of the opponent's rounds in which a defender was within 8 m, or stood where fights on that map are repeatedly fought from with a line to that spot.
+  - Every number carries a 95% interval.
+  - "Likely seen" appears only when the interval supports it.
+- **Evidence explorer.**
+  - Caught / clean / unclear rounds with event, date, patch and result.
+  - One-click replay of any round, highlighting the defender who would have spotted you.
+- **Plan A vs Plan B.**
+  - Both plans are judged on the same rounds, at the same moments.
+  - Exact McNemar test at one pre-set horizon, and a list of the rounds where they disagree.
+- **Patch awareness.**
+  - Mechanical changes measured in the data itself. Example: fast initiator recasts dropped from about 45% to about 12% after patch 11.08.
+  - Evidence from before a recorded change is flagged and can be filtered out.
+- **Honest uncertainty.**
+  - Unobserved defenders are never counted as safe.
+  - Thin evidence produces "not enough evidence", not a guess.
+  - Seconds beyond the validated window are faded.
+
+## How we built it
+
+- **Engine (Python):**
+  - Streams the official GRID feeds into per-round tracks of all ten players.
+  - Learns a map-wide sightline graph from about 450,000 real damage and kill lines. A cell pair counts as "established" once it has been fought across at least K times. K is chosen on a held-out slice.
+  - Packages each opponent's latest 60 defensive rounds into a compact pack.
+- **Web app (TypeScript, Vite, Canvas):**
+  - Recomputes the full exposure model in the browser on every edit, in milliseconds.
+  - A parity test proves the browser model matches the Python reference second by second.
+- **Validation:**
+  - Chronological, out-of-sample, on 435 unseen series. Defender knowledge comes only from earlier series, and attacker routes are causal.
+  - Baselines: the opponent's own first-contact timing, and proximity alone.
+  - Series-level bootstrap confidence intervals; calibration checked by decile.
+- **Two data modes:**
+  - A public synthetic demo: invented map and teams, with true line of sight.
+  - A local GRID mode.
+  - Restricted data is blocked from git by a pre-commit hook and CI, and from production builds by a build step and an end-to-end test.
+- **JetBrains:** *(owner to complete from real usage; see docs/JETBRAINS.md)*
+
+## Challenges we ran into
+
+- **Missing data is not random.** GRID refreshes positions only when something happens, so about half of all defender-seconds are unobserved, mostly in quiet holds. A first comparison that dropped a round at its first gap threw away 47 of 48 rounds.
+  - The fix came from a structural fact: observation depends on the round and the second, not on the plan. Judging two plans on exactly the same observed moments means blind spots hide both equally.
+- **An early accuracy number was wrong.** Our first "4–6 second accuracy" figure used both teams' real positions from the same round. That is a detection check, not a forecast.
+  - We rebuilt the evaluation without look-ahead and report the smaller, honest number.
+- **No map geometry.** Sightlines had to be learned from where fights actually happened.
+  - With too low a threshold the model fired at round start. The threshold is now tuned on held-out data.
+
+## Accomplishments we're proud of
+
+- A consistent out-of-sample improvement on every map: +1.5% log-loss (CI 1.3–1.7%) over the opponent's own timing, and +0.6% over proximity alone.
+- The riskiest 10% of seconds see first contact 1.94× as often as average.
+- Every number in the UI is traceable to specific rounds.
+- An end-to-end test suite runs in a real browser, plus a build that cannot ship restricted data.
+
+## What we learned
+
+- Coaches need contradicting rounds as much as supporting ones.
+- "Not enough evidence" is a feature.
+- A small, honestly measured gain shown with its evidence beats a large number nobody can audit.
+
+## What's next
+
+- Model the opponent's defensive response with nearest-neighbour retrieval of rounds where attackers took similar paths.
+- Utility-aware sightlines once landing data exists.
+- Self-scouting mode: test the opponent's likely executes against C9's own defensive rounds.
+- A shareable one-page briefing card per plan.
+
+## Built with
+
+Python, NumPy, zstandard, TypeScript, Vite, Canvas 2D, Vitest, Playwright, GitHub Actions, GRID esports data (local mode), JetBrains *(IDE / Junie / Air: owner to confirm)*.
+
+## Methodology (short)
+
+Claim tested: historical encounter risk along a coach-drawn route.
+
+1. **Prediction unit:** one contact-free second of an unseen round.
+2. **Target:** first cross-team damage in the next second.
+3. **Inputs:** the route positions at that second, and the opponent's earlier rounds on that map, each used only before its own first contact.
+4. **Models:** all share the same logistic calibration. The full model adds the share of observed historical rounds in which the route point was exposed.
+5. **Results:** see the Accomplishments section and `docs/VALIDATION.md`.
+6. **Not claimed:** round outcomes, counterfactual defender reactions, exact contact times.
+
+## Demo instructions
+
+1. Open the live demo. It loads a synthetic opponent and a prepared plan.
+2. Scrub the timeline, or press Space. Open **Evidence** and click a round to replay it.
+3. Choose **Compare with → B slow default** to compare plans.
+4. Click **New** and draw your own route; add players with **+ Player**.
+5. Press **?** for the keyboard shortcuts.
