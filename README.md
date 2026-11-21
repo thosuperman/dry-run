@@ -35,7 +35,7 @@ Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1
 
 ## Does it work? (validation)
 
-Leak-free, chronological, out-of-sample. The full write-up is in [docs/VALIDATION.md](docs/VALIDATION.md).
+Leak-free, chronological, out-of-sample. The full write-up is in [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md).
 
 - **Setup:** 435 unseen series, rolling-origin folds. Defender behaviour comes only from the opponent's *earlier* series. Attacker routes are used causally.
 - **Against the opponent's own first-contact timing:** the exposure model improves log-loss by **1.5% (95% CI 1.3–1.7%, series bootstrap)**.
@@ -98,7 +98,7 @@ See [docs/JETBRAINS.md](docs/JETBRAINS.md).
 ## Documentation
 
 - [Architecture and pack format](docs/ARCHITECTURE.md)
-- [Validation and methodology](docs/VALIDATION.md)
+- [Validation and methodology](docs/VALIDATION_REPORT.md)
 - [Cloud9 self-scout insight](docs/INSIGHT_C9.md)
 - [Research scripts](research/README.md)
 - [Data policy (GRID licence)](docs/DATA_POLICY.md)

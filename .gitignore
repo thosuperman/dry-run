@@ -19,3 +19,12 @@ __pycache__/
 .DS_Store
 web/test-results/
 web/playwright-report/
+
+# IntelliJ IDEA: share .run/ configurations, keep personal IDE state out
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/dataSources*
+.idea/**/aws.xml
+.idea/copilot*
+research-out/

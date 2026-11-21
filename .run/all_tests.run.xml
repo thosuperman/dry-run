@@ -1,0 +1,8 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="All tests" type="CompoundRunConfigurationType">
+    <toRun name="Engine: tests (pytest)" type="tests" />
+    <toRun name="Web: unit tests (Vitest)" type="JavaScriptTestRunnerVitest" />
+    <toRun name="Web: end-to-end tests (Playwright)" type="js.build_tools.npm" />
+    <method v="2" />
+  </configuration>
+</component>

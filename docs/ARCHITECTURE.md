@@ -59,5 +59,5 @@
 ## Safety properties (tested)
 
 - **Missing data is never safe.** An unobserved defender makes a round *unknown* at that second. Comparisons only use moments where every defender is observed.
-- **No future information.** Validation routes are causal, and defender history comes only from earlier series (see `VALIDATION.md`).
+- **No future information.** Validation routes are causal, and defender history comes only from earlier series (see `VALIDATION_REPORT.md`).
 - **Restricted data never ships.** The pre-commit hook and CI block GRID files. The production build strips `packs/local` and refuses any non-synthetic pack. An end-to-end test checks `dist/`.

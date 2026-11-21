@@ -16,6 +16,7 @@ import numpy as np
 CACHE, D, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 G = 4.0; R_NEAR = 800.0; CELL = 150.0; SMAX = 90; HMAX = 60; NMIN = 15
 FOLDS = [('F1', '2025-07-15', '2025-10-01'), ('F2', '2025-10-01', '2099-01-01')]
+os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
 out = open(OUT, 'w')
 def P(*a):
     s = ' '.join(str(x) for x in a); print(s); out.write(s + '\n'); out.flush()

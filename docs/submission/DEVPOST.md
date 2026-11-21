@@ -117,7 +117,7 @@ Claim tested: historical encounter risk along a coach-drawn route.
 2. **Target:** first cross-team damage in the next second.
 3. **Inputs:** the route positions at that second, and the opponent's earlier rounds on that map, each used only before its own first contact.
 4. **Models:** all share the same logistic calibration. The full model adds the share of observed historical rounds in which the route point was exposed.
-5. **Results:** see the Accomplishments section and `docs/VALIDATION.md`.
+5. **Results:** see the Accomplishments section and `docs/VALIDATION_REPORT.md`.
 6. **Not claimed:** round outcomes, counterfactual defender reactions, exact contact times.
 
 ## Demo instructions

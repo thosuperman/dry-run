@@ -4,7 +4,7 @@
 
 **Done and tested**
 
-- **Validation** (`VALIDATION.md`): chronological out-of-sample benchmark on 435 unseen series.
+- **Validation** (`VALIDATION_REPORT.md`): chronological out-of-sample benchmark on 435 unseen series.
   - +1.5% log-loss over the opponent's own timing (CI 1.3–1.7%).
   - +0.6% over proximity only.
   - "Missing counted as safe" is measurably worse.
@@ -49,7 +49,7 @@
 
 **Known gaps / next**
 
-- [x] Abstention-rule table added to VALIDATION.md (benchmark rerun reproduced the headline numbers exactly).
+- [x] Abstention-rule table added to VALIDATION_REPORT.md (benchmark rerun reproduced the headline numbers exactly).
 - [x] Cloud9 self-scout insight: docs/INSIGHT_C9.md (exploratory; research/insight_c9.py).
 - [ ] Optional: opponent-response modelling (kNN retrieval of similar attacker paths).
 - [ ] Optional: precompute defender cells in `model.ts` (a good measurable Junie task).
