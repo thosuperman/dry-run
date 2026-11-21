@@ -75,6 +75,6 @@ Use them for real and keep the evidence.
 
 ## 6. What only the project owner can do
 
-- Open the project in IDEA and confirm the run configurations work on your machine. They were written for IDEA Ultimate 2025.3 with the bundled JavaScript, Node, Vite and Shell plugins and the Python plugin, but they have not been opened in the IDE yet.
+- Open the project in IDEA and confirm the run configurations work on your machine. The installed IDE is IntelliJ IDEA Ultimate 2026.3, with the JavaScript, Node.js, Vite and Python plugins, the AI Assistant, the MCP server, and the bundled JetBrains Air plugin. Junie is not installed. The configurations have not been opened in the IDE yet.
 - Do the real IDE work in section 4, take the screenshots, and fill in `docs/JETBRAINS.md`.
 - Install Junie and/or Air if you want them in the bonus story. Only claim the tools you actually used.
