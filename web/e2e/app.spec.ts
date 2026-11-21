@@ -141,3 +141,17 @@ test('a pack without calibration still shows exposure and withholds the probabil
   await expect(page.locator('#panel-read')).toContainText('classifiable rounds');
   await expect(page.locator('#curveA')).toHaveCount(0);
 });
+
+test('standalone judge build opens from disk with offline networking', async ({ page, context }, testInfo) => {
+  const { execFileSync } = await import('node:child_process');
+  const { pathToFileURL } = await import('node:url');
+  const output = testInfo.outputPath('dry-run.html');
+  const { mkdirSync } = await import('node:fs');
+  mkdirSync(testInfo.outputDir, { recursive: true });
+  execFileSync('python3', ['../tools/portable.py', output]);
+  await context.setOffline(true);
+  await open(page, pathToFileURL(output).href);
+  await expect(page.locator('#mode')).toHaveText('SYNTHETIC DEMO DATA');
+  await page.locator('#pack').selectOption({ index: 1 });
+  await expect(page.locator('#panel-read')).toContainText('Team Cirrus');
+});

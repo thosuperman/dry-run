@@ -34,12 +34,22 @@ const cmpPlan = () => S.plans.find(p => p.id === S.cmpId) ?? null;
 function toast(msg: string) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout((toast as any).h); (toast as any).h = setTimeout(() => (t.hidden = true), 2200); }
 
 // ================= loading =================
+async function readPackFile(path: string) {
+  if (document.documentElement.hasAttribute('data-standalone')) {
+    const embedded = document.getElementById('pack:' + path);
+    if (!embedded) throw new Error('Pack absent from offline demo');
+    return JSON.parse(embedded.textContent!);
+  }
+  const response = await fetch('./packs/' + path, { cache: 'no-store' });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.json();
+}
+
 async function loadIndex() {
   const sel = $<HTMLSelectElement>('pack'); sel.innerHTML = '';
   for (const [dir, label] of [['synthetic', 'Synthetic demo (public)'], ['local', 'GRID data (local, restricted)']] as const) {
     try {
-      const r = await fetch(`./packs/${dir}/index.json`, { cache: 'no-store' }); if (!r.ok) continue;
-      const idx = await r.json(); const g = document.createElement('optgroup'); g.label = label;
+      const idx = await readPackFile(dir + '/index.json'); const g = document.createElement('optgroup'); g.label = label;
       for (const p of idx.packs) {
         const o = document.createElement('option'); o.value = `${dir}/${p.file}`;
         o.textContent = `${p.team} · ${p.map}${p.perspective && p.perspective !== 'Your team' ? ` — ${p.perspective} opponent` : ''} (${p.rounds})`; g.appendChild(o);
@@ -58,8 +68,7 @@ async function loadIndex() {
 async function loadPack(path: string) {
   overlay('Loading opponent rounds…');
   try {
-    const r = await fetch(`./packs/${path}`); if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const pack = (await r.json()) as Pack;
+    const pack = await readPackFile(path) as Pack;
     if (pack.kind !== 'pack' || !Array.isArray(pack.history) || !pack.map?.walk) throw new Error('not a Dry Run pack');
     S.pack = pack; S.packPath = path; S.vis = new Set(pack.vis.pairs); S.focus = -1; S.t = 0; S.sel = null; S.active = 0;
     history.replaceState(null, '', `#${encodeURIComponent(path)}`);
