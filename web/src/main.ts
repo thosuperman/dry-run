@@ -82,11 +82,11 @@ function overlay(html: string | null) { const o = $('mapOverlay'); o.hidden = !h
 
 // ================= compute =================
 function filteredRounds(p: Pack): HistRound[] {
-  let r = [...p.history];
+  // recency first ("their latest N rounds"), then narrowing filters
+  let r = S.filters.recency === 'all' ? [...p.history] : p.history.slice(-Number(S.filters.recency));
   const note = p.patch_notes?.at(-1);
   if (S.filters.fresh && note) { const stale = new Set(staleRounds(r, note.patch)); r = r.filter((_, i) => !stale.has(i)); }
   if (S.filters.outcome !== 'all') r = r.filter(h => (S.filters.outcome === 'won') === h.won);
-  if (S.filters.recency !== 'all') r = r.slice(-Number(S.filters.recency));
   return r;
 }
 
@@ -115,6 +115,7 @@ function recompute() {
 }
 const recomputeSoon = () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; recompute(); }); };
 function mutate(fn: () => void, record = true) {
+  if (!S.pack || !S.plans.length) return;                 // ignore edits while a pack is loading
   if (record) S.hist.record(S.plans);
   fn(); plan().updated = Date.now(); savePlans(S.packPath, S.plans); recompute();
 }

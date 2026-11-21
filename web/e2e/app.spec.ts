@@ -1,0 +1,103 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const DEMO = '/#synthetic%2Fsynthetic_0.json';
+async function open(page: Page, url = DEMO) { await page.goto(url); await expect(page.locator('#panel-read')).toContainText('rounds in view'); }
+const mapBox = async (page: Page) => (await page.locator('#map').boundingBox())!;
+async function clickMap(page: Page, fx: number, fy: number) {
+  const b = await mapBox(page); await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
+}
+
+test('public demo opens on a prepared plan with real numbers and a synthetic-data label', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#mode')).toHaveText('SYNTHETIC DEMO DATA');
+  await expect(page.locator('#panel-read')).toContainText('seen by');
+  await expect(page.locator('#panel-read')).toContainText('fully observed rounds');
+  await expect(page.locator('#notice')).toContainText('contains no GRID data');
+});
+
+test('draw a new route, undo and redo', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(page.locator('#panel-read')).toContainText('Draw the execute');
+  await clickMap(page, 0.5, 0.85); await clickMap(page, 0.2, 0.78); await clickMap(page, 0.2, 0.35);
+  await expect(page.locator('#panel-read')).not.toContainText('Draw the execute');
+  await expect(page.locator('#evCount')).not.toHaveText('');
+  const before = (await page.locator('.routebar .player.on').textContent())!;
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.routebar .player.on')).not.toHaveText(before);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(page.locator('.routebar .player.on')).toHaveText(before);
+});
+
+test('drag a waypoint, hold, delete', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await clickMap(page, 0.5, 0.85); await clickMap(page, 0.2, 0.78);
+  const b = await mapBox(page);
+  const end0 = (await page.locator('.routebar .player.on').textContent())!;
+  await page.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.78); await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.4, { steps: 8 }); await page.mouse.up();
+  await expect(page.locator('.routebar .player.on')).not.toHaveText(end0);         // longer route -> later end time
+  await page.keyboard.press('h');
+  await expect(page.locator('#toast')).toContainText('holds 3 s');
+  await page.keyboard.press('Delete');
+  await expect(page.locator('#panel-read')).toContainText('Draw the execute');      // one waypoint left
+});
+
+test('compare two plans on the same rounds', async ({ page }) => {
+  await open(page);
+  await page.locator('#cmpSel').selectOption({ label: 'B slow default, late hit' });
+  const panel = page.locator('#panel-compare');
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('McNemar');
+  await expect(panel).toContainText('not a causal effect');
+  await expect(panel.locator('table.cmp')).toBeVisible();
+});
+
+test('evidence round opens a replay; filters change the round count', async ({ page }) => {
+  await open(page);
+  await page.getByRole('tab', { name: /Evidence/ }).click();
+  await page.locator('#evidence li').first().click();
+  await expect(page.locator('#focus')).toContainText('Replaying one round');
+  await expect(page.locator('#roundDetail')).toBeVisible();
+  await page.locator('#fRecency').selectOption('30');
+  await expect(page.locator('#evSummary')).toContainText('Showing 30 of 48');
+  await page.locator('#fRecency').selectOption('15');
+  await page.locator('#fOutcome').selectOption('won');
+  await page.getByRole('tab', { name: 'Read' }).click();
+  await expect(page.locator('#panel-read')).toContainText('Not enough history');     // abstains instead of guessing
+});
+
+test('patch freshness warning and filter', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#panel-read')).toContainText('predate patch S1.1');
+  await page.getByText('Use only newer rounds').click();
+  await expect(page.locator('#evSummary')).toContainText('Showing 18 of 48');
+});
+
+test('help dialog via keyboard', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('Shift+?');
+  await expect(page.locator('#helpDlg')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#helpDlg')).toBeHidden();
+});
+
+test('mobile layout has no horizontal scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await expect(page.locator('#panel-read')).toContainText('seen by');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test('production build contains only synthetic packs', () => {
+  const dist = join(fileURLToPath(new URL('..', import.meta.url)), 'dist', 'packs');
+  expect(existsSync(join(dist, 'local'))).toBe(false);
+  for (const dir of readdirSync(dist)) for (const f of readdirSync(join(dist, dir)))
+    if (f.endsWith('.json') && f !== 'index.json') expect(readFileSync(join(dist, dir, f), 'utf8').slice(0, 300)).toMatch(/"mode":\s*"synthetic"/);
+});
