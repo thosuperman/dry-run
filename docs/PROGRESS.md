@@ -1,5 +1,33 @@
 # Progress
 
+## 2026-11-22 (night): paused here — RESUME TOMORROW
+
+**1. Benchmark and Cloud9 insight re-run on corrected caches (running when paused)**
+- Script: `../gate/out/rerun_v3fix.sh`, log `../gate/out/rerun_v3fix.log`. Corrected caches are in `../.dryrun-cache-v2` (857 series, 42,550 rounds, built 00:47–01:03 JST). The old v3 cache `../.dryrun-cache` is kept as the baseline.
+- Outputs: `../gate/out/bench_v3fix.txt(.pkl)`, `analyze_v3fix.txt`, `insight_c9_v3fix.txt`, `insight_asof_v3fix.txt`. The benchmark started 01:03 JST and takes about 35 min.
+- If any output is missing, run the script again. Extraction now skips caches whose sidecar matches, so it goes straight to the benchmark.
+- Then compare with `bench_v3`/`analyze_v3`, `insight_c9_v3` and `insight_asof`. Replace the "Known issue" in `VALIDATION_REPORT.md` with the measured result. Update README, DEVPOST, INSIGHT_C9 and VIDEO only if a reported figure changes, then commit and **push** (the user asked for a push after the re-run).
+
+**2. Public demo on AWS Lightsail (waiting for explicit approval of paid resources)**
+- The user chose 1 GB RAM: bundle `micro_3_0`, **$7.00/month** (verified 2026-11-22, `ap-northeast-1`). Creating it was blocked by the permission check until the user explicitly approves.
+- Planned changes:
+  - Key pair `dryrun-demo-key` → `~/.ssh/dryrun-demo.pem`.
+  - Instance `dryrun-demo` (Ubuntu 24.04, `ap-northeast-1a`).
+  - Static IP `dryrun-demo-ip`.
+  - Lightsail firewall 22/80/443.
+  - Route 53 zone `hayaix.tech` (Z0868301OHT2GP0EYYDO): CREATE an A record for `dryrun.hayaix.tech`, TTL 300.
+  - Let's Encrypt via `deploy/bootstrap.sh`.
+  - Leave the 3 existing instances and the other 36 records alone. The apex CAA already allows letsencrypt.org.
+- Ready and committed (`8e95f31`, local): `deploy/nginx/*`, `deploy/systemd/*`, `deploy/bootstrap.sh`, `deploy/deploy.sh`. Tested in Docker nginx 1.24 (the version Ubuntu 24.04 ships). Browser smoke run with a clean console under the CSP.
+- After approval:
+  - Create the resources, then attach the static IP and open port 443.
+  - Add the DNS record and wait until it resolves.
+  - Copy `deploy/` to the instance and run `sudo bash bootstrap.sh`, then `deploy/deploy.sh`.
+  - Verify in a real browser: map, editing, stress test, evidence, compare, restart survival, logs.
+  - Write `docs/DEPLOYMENT.md`, put the URL into README, DEVPOST and the checklist, commit and push.
+
+**Local, not pushed:** `8e95f31` (deploy assets and the production 404 fix). `main` was last pushed at `a4d9fc7`.
+
 ## 2026-11-22: review of the redesigned UI — CURRENT STATE
 
 A UI redesign landed in 9 commits (`b19a384`..`445c214`): a guided demo, a stress-test action, map zoom, pan, density and expand, an exposure range, a text brief, an offline single-file judge build, feed validation and fingerprints, and a narrated synthetic demo video. This pass reviewed the code, ran every suite, used the app in a browser (synthetic and local GRID modes, desktop and 375 px mobile) and fixed what it found (`4734af9`, `8b64648`).
