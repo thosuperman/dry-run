@@ -66,7 +66,7 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
   - A public synthetic demo: invented map and teams, with true line of sight.
   - A local GRID mode.
   - Restricted data is blocked from git by a pre-commit hook and CI, and from production builds by a build step and an end-to-end test.
-- **JetBrains:** *(owner to complete from real usage; see docs/JETBRAINS.md)*
+- **JetBrains:** developed in IntelliJ IDEA Ultimate 2026.3. 14 shared run configurations (dev server, browser debugging, Vitest, pytest, Playwright, the data pipeline and the research scripts). IDEA's test runners, Python debugger and code inspections were used on the project, partly driven through the IDE's built-in MCP server. Its Vitest runner exposed a test-scoping bug that had slipped past the command line, and its inspections led to 45 fixes. Details: `docs/JETBRAINS.md`. *(Owner: add Junie / Air here only if used.)*
 
 ## Challenges we ran into
 
@@ -110,7 +110,7 @@ The analysis replays Cloud9's real attack rounds against each opponent's earlier
 
 ## Built with
 
-Python, NumPy, zstandard, TypeScript, Vite, Canvas 2D, Vitest, Playwright, GitHub Actions, GRID esports data (local mode), JetBrains *(IDE / Junie / Air: owner to confirm)*.
+Python, NumPy, zstandard, TypeScript, Vite, Canvas 2D, Vitest, Playwright, GitHub Actions, GRID esports data (local mode), JetBrains IntelliJ IDEA (run configurations, test runners, debugger, inspections, MCP server).
 
 ## Methodology (short)
 

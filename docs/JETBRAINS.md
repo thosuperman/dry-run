@@ -1,19 +1,35 @@
 # JetBrains tools in Dry Run
 
-> **Status: to be completed by the project owner from real sessions.** Nothing below is filled in until it has actually happened. Commit the `.idea/` (shareable parts), `.junie/` and `.air/` folders as supporting evidence.
+This log lists only what actually happened. The IDE is **IntelliJ IDEA Ultimate 2026.3**.
+
+On 2026-11-21 the project was opened in IDEA, and its built-in **MCP server** was enabled (*Settings → Tools → MCP Server*). The IDE actions below were run through that server, so they executed inside the IDE: its test runners, its debugger, its inspections. The Python interpreter was set up by hand in *Project Structure*.
+
+**Not used so far:** Junie (not installed) and JetBrains Air (its plugin is bundled, but no Air session was run).
 
 ## Tools and what each one did
 
-| Tool | Used for | Evidence |
+| Tool / feature | What it did in this project | Evidence |
 |---|---|---|
-| IntelliJ IDEA Ultimate / PyCharm | *(fill in: e.g. Python engine debugging, run configurations for pytest)* | `.idea/runConfigurations/` |
-| WebStorm (or IDEA with JS) | *(fill in: e.g. TypeScript refactors, Vitest and Playwright runs)* | |
-| Junie | *(fill in: tasks delegated, what was accepted or rejected)* | `.junie/guidelines.md`, task log below |
-| JetBrains Air | *(fill in: parallel agent tasks)* | `.air/` |
+| IDEA project model | Module with source roots `engine`, `engine/tests` (test) and `web/src`. Python facet on the project interpreter. | `.idea/dry-run.iml`, `modules.xml`, `vcs.xml` |
+| Shared run configurations | All 14 configurations in `.run/` loaded. Python configurations were changed to use the module SDK instead of a hard-coded venv path, so they work on any machine. | `.run/*.run.xml`, commit `a5f494b` |
+| Vitest runner (IDEA) | Ran **Web: unit tests (Vitest)** in the IDE. The first run reported two failing test files: Vitest was collecting the Playwright specs. The command-line summary had shown the same two failures, but they had been overlooked. Fixed, and the rerun showed 13 of 13 passing, 0 failed. | commit `cb044ef` |
+| pytest runner (IDEA) | Ran **Engine: tests (pytest)** in the IDE: 7 of 7 passed. 8 of 8 after a regression test was added. | IDE run log |
+| Python debugger (IDEA) | Breakpoint at `engine/dryrun/model.py:103` in `exposure()`, debug session started from the pytest configuration. Paused in `test_unobserved_defender_is_unknown_never_safe`; evaluated `s`, `DO`, `hit.any()`, `(~DO).any()` in the frame. This confirmed the core safety rule: with all five defenders unobserved and no hit, the round is *unknown*, never *safe*. The breakpoint was removed afterwards. | debug session 66 |
+| Code inspections (IDEA) | Ran the IDE's inspections on 10 engine and web source files: 48 findings in `feed.py` (25), `main.ts` (16) and `cli.py` (7); the other 7 files were clean. Fixed 45. The remaining 3 in `main.ts` are deliberate: a locally caught `throw` that funnels every load failure into one error overlay, and a CSS class name the selector inspection misreads. `feed.py` was refactored for typing, and its output was verified **identical** on two cached real series. | commit `c92851c` |
+| Git integration | The IDE's VCS mapping is set to the repository root. | `.idea/vcs.xml` |
 
-## Agent task log
+## What the IDE found that the command line had missed
 
-One row per delegated task. Record what was asked, what came back, what was checked and the outcome.
+1. **Vitest collected the end-to-end specs.** CI would have failed. Found on the first in-IDE test run.
+2. **`dryrun` was an implicit namespace package.** The inspection *Relative import outside of a package* pointed to the missing `__init__.py`.
+
+## Still to do (owner)
+
+- [ ] Screenshots: the run-configuration list, a green test tree, a paused debugger frame and the inspection results. Store them in `docs/screenshots/jetbrains/`.
+- [ ] Optional: install Junie and give it one scoped task with an objective check (suggestions below). Log the result here.
+- [ ] Optional: run one JetBrains Air session for the bonus story. Log it here.
+
+## Agent task log (Junie / Air)
 
 | Date | Tool | Task | Result (diff / commit) | Human verification | Kept? |
 |---|---|---|---|---|---|
@@ -26,11 +42,10 @@ Each task has an objective check.
 1. **Junie: make the TS model faster without changing results.**
    - Example: precompute defender cells per history round in `web/src/model.ts`.
    - Check: `npx vitest run` (the parity test must still pass) and a timed `evaluate()` before and after.
-2. **Junie: add a Playwright test** for an edge case not yet covered, such as renaming a plan and reloading the page to check it persisted.
+2. **Junie: add a Playwright test**, for example renaming a plan and reloading the page to check it persisted.
 3. **Air: run two agents in parallel.**
-   - Agent A: an accessibility pass on `index.html` / `style.css` (contrast, focus order, ARIA labels).
-   - Agent B: add `pip-audit` / `npm audit` findings to `docs/PROGRESS.md`.
-4. **IDE inspections:** run *Code → Inspect Code* on `engine/` and `web/src/`. Record findings fixed against findings dismissed.
+   - Agent A: an accessibility pass on `index.html` / `style.css`.
+   - Agent B: `pip-audit` / `npm audit` findings recorded in `docs/PROGRESS.md`.
 
 ## Rules given to the agents
 
