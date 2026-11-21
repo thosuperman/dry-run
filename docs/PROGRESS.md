@@ -9,10 +9,19 @@
 - **Cloud9 insight re-run** (`../gate/out/insight_c9_v2.txt`, per-team breakdown in `insight_c9_v2b.txt`): the pooled v1 effect (opening duels p = 0.018) **did not survive** and is now documented as retracted. What remains is team-specific and exploratory (Cloud9 GC: 39% vs 67% round wins when the route crossed watched ground; Cloud9 VCT: 39% opening duels at surprise spots). README, DEVPOST and VIDEO updated.
 - **Self-scout leak fixed.** Local packs learned the sightline graph from all series, including our own, so a replayed round was partly judged with its own gunfire. `dryrun packs` now excludes the perspective team's series from the graph (`map_model(graph_exclude=...)`), matching the insight script. Packs rebuilt with `../gate/out/rebuild_packs.sh`.
 
+- **Vitest was collecting the Playwright specs.** The CLI summary said "13 passed" but also "2 failed" test files; this was misread earlier and would have failed CI. Found when the Vitest run configuration was executed inside IntelliJ IDEA. Fixed by scoping Vitest to `src/**/*.test.ts` (`vite.config.ts`).
+
+**Open issue: early self-scout flags are not fixed**
+
+- After the rebuild, 75 of 601 own rounds are still flagged at ≤ 0:02, almost all in three packs: NRG lotus (39 of 40), NRG haven (9) and G2 haven (9), Leviatán haven (7).
+- The graph exclusion above was methodologically right but did **not** change these counts, so the cause is something else.
+- Leads: (1) at NRG lotus second 1, the flag comes from one long cell pair (about 43 m) with at least K = 10 blurred gunfire lines; the insight script uses K = 20 and flags only 5 of 24 NRG lotus rounds; (2) first contacts at 0.4–2 s are common in the feed (about 8% of rounds before 3 s), so the round start may lag the real barrier drop, or the earliest positions may be stale.
+- Until resolved, do not use NRG lotus self-scout in the video or the write-up.
+
 **Resume here next session**
 
-- Verify the early-flag count on the rebuilt packs (script: count of self-scout flags at ≤ 0:02 per pack).
-- IntelliJ IDEA: the owner opened IDEA but the project was not opened yet (no `.idea/`). Follow `docs/INTELLIJ.md` §2–4.
+- Investigate the early flags (leads above). Script: `../gate/out/flags.ts`-style count via `npx vite-node`.
+- IntelliJ IDEA: project is open and the IDE's MCP server is enabled. All 14 run configurations load. Vitest runs green inside the IDE. The Python interpreter still has to be registered (`docs/INTELLIJ.md` §2) before the pytest configuration can start.
 
 ## 2026-11-21 (day 2): submission-ready build, pending owner actions
 

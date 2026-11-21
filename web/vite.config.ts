@@ -1,3 +1,4 @@
+/// <reference types="vitest" />
 import { defineConfig, Plugin } from 'vite';
 import { rmSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,4 +26,5 @@ function stripRestrictedPacks(): Plugin {
   };
 }
 
-export default defineConfig({ base: './', build: { outDir: 'dist' }, plugins: [stripRestrictedPacks()] });
+// Unit tests live next to the code; e2e/*.spec.ts belong to Playwright and must not be collected by Vitest.
+export default defineConfig({ base: './', build: { outDir: 'dist' }, plugins: [stripRestrictedPacks()], test: { include: ['src/**/*.test.ts'] } });
