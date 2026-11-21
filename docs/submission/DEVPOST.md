@@ -29,7 +29,7 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
 
 - **Tactical workspace.**
   - Floor plans are reconstructed from where pros actually stood, so no game art is used.
-  - Up to five player routes with pace, start delay and holds.
+  - Up to five player routes with pace, start delay and holds. Zoom, pan and expand the map. Toggle observed defender density and inspect encounter links.
   - Drag, delete, undo/redo, keyboard shortcuts, and named plans saved per opponent.
 - **Risk read.**
   - The route is coloured second by second by the share of the opponent's rounds in which a defender was within 8 m, or stood where fights on that map are repeatedly fought from with a line to that spot.
@@ -125,8 +125,8 @@ Claim tested: historical encounter risk along a coach-drawn route.
 
 ## Demo instructions
 
-1. Open the live demo. It loads a synthetic opponent and a prepared plan.
-2. Scrub the timeline, or press Space. Open **Evidence** and click a round to replay it.
-3. Choose **Compare with → B slow default** to compare plans.
+1. Open the app and choose **Guided demo**. It loads a synthetic opponent and a prepared plan.
+2. Choose **Run stress test** and **Inspect evidence** to replay a supporting round.
+3. Choose **Compare openings**, then **Replay disagreement** to see a round where the two plans differed.
 4. Click **New** and draw your own route; add players with **+ Player**.
 5. Press **?** for the keyboard shortcuts.

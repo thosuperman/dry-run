@@ -11,7 +11,13 @@ test('capture the synthetic coaching workflow', async ({ browser, baseURL }) => 
   await page.goto('/#synthetic%2Fsynthetic_0.json');
   await expect(page.locator('#mode')).toHaveText('SYNTHETIC DEMO DATA');
   const hold = (ms: number) => page.waitForTimeout(ms);
-  await hold(8500);
+  await hold(4300);
+  await page.getByRole('button', { name: 'Guided demo' }).click();
+  await hold(3000);
+  await page.locator('#guideNext').click();
+  await expect(page.locator('#runStatus')).toHaveText('Stress test complete');
+  await hold(1000);
+  await page.locator('#guideClose').click();
   await page.locator('#scrub').fill('10');
   await page.locator('#scrub').dispatchEvent('input');
   await hold(8500);

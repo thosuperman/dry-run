@@ -1,6 +1,6 @@
 # Recorded submission video
 
-The final local cut is [dry-run-demo.mp4](dry-run-demo.mp4), with English narration and an embedded subtitle track. [demo.srt](demo.srt) supplies timed narration and uploadable captions. The first minute records the running synthetic application in Chromium. The final cards present aggregate research and the documented IntelliJ workflow. No local match frames appear in the video.
+The final local cut is [dry-run-demo.mp4](dry-run-demo.mp4), with English narration and an embedded subtitle track. [demo.srt](demo.srt) supplies timed narration and uploadable captions. The first minute records the redesigned synthetic application in Chromium. It opens the guided demo and runs the real stress test before inspecting a historical replay. The final cards present aggregate research and the documented IntelliJ workflow. No local match frames appear in the video.
 
 The recording sequence is reproducible with `cd web && RECORD_DEMO=1 npx playwright test e2e/record.spec.ts`. The earlier storyboard below is an alternative longer cut.
 

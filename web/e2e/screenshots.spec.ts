@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 const OUT = '../docs/screenshots';
 test.skip(!process.env.SHOTS, 'screenshots only on demand');
-test.use({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 });
+test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
 
 async function open(page: Page) {
   await page.goto('/#synthetic%2Fsynthetic_0.json');
@@ -35,4 +35,16 @@ test('screenshots', async ({ page }) => {
   for (const [fx, fy] of [[0.5, 0.86], [0.5, 0.5], [0.5, 0.36], [0.62, 0.3]]) await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
   await scrub(page, 14);
   await page.screenshot({ path: `${OUT}/06-drawing-a-two-player-plan.png`, fullPage: true });
+});
+
+test('guided stress test and mobile workspace', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await page.getByRole('button', { name: 'Guided demo' }).click();
+  await page.locator('#guideNext').click();
+  await expect(page.locator('#runStatus')).toHaveText('Stress test complete');
+  await page.locator('#density').click();
+  await page.screenshot({ path: `${OUT}/07-guided-stress-test.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: `${OUT}/08-mobile-workspace.png`, fullPage: true });
 });

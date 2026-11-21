@@ -5,8 +5,8 @@ Dry Run opens on a prepared execute with synthetic rounds.
 
 2
 00:00:09,000 --> 00:00:16,500
-Scrub to ten seconds. The read shows the observed
-round count and an interval for historical exposure.
+Run the stress test. The timeline plays to the first warning.
+The read shows the round count and exposure interval.
 
 3
 00:00:18,000 --> 00:00:25,500

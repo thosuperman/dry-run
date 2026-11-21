@@ -35,7 +35,7 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 |---|---|---|
 | Engine unit tests | `cd engine && .venv/bin/python -m pytest -q` | ✅ 11 passed locally; 8 in the earlier IDEA session |
 | Web unit tests incl. TS↔Python parity | `cd web && npx vitest run` | ✅ 3 files, 14 passed locally; 13 in the earlier IDEA session |
-| End-to-end in Chromium (desktop + mobile, self-scout, comparison, filters, build guard) | `cd web && npx playwright test` | ✅ 13 passed including a disk-only judge build; optional screenshot and recording jobs also passed |
+| End-to-end in Chromium (desktop + mobile, self-scout, comparison, filters, build guard) | `cd web && npx playwright test` | ✅ 19 functional checks including a disk-only judge build; 2 screenshot jobs and the recording job also passed |
 | Typecheck | `cd web && npx tsc --noEmit` | ✅ |
 | Production build contains no restricted data | Build plugin + e2e test | ✅ |
 | Out-of-sample validation reproducible | `research/bench.py` + `analyze.py` | ✅ v3 re-run; v1 → v2 → v3 comparison in the report |

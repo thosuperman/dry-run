@@ -118,3 +118,11 @@ Captured six current synthetic screenshots and an English-narrated, captioned Ch
 Pipeline verification started with six authorized compressed series in a fresh temporary input directory. Repeated extraction reused each validated cache. Opponent-pack generation, fingerprint checks and own-round enrichment produced four local packs. Three separate feed extractions also matched the archived round payloads exactly. Regenerating both synthetic packs reproduced the committed demo assets byte for byte.
 
 Product verification used Chromium on desktop and mobile, with browser-driven edits and navigation, plus an offline file launch. These are engineering checks. No professional coach participated in a usability trial, so time saved in a real match-prep session remains unmeasured.
+
+## Tactical workspace redesign
+
+The baseline Chromium capture showed that the timeline fell below the first view and the map, editor and analysis tabs used the same visual weight. The redesigned layout makes the map and exposure timeline one workspace beside an independent evidence inspector. Synthetic provenance stays visible in the masthead. The map now renders recorded occupancy with crisp boundaries, and the minimap labels are limited to the invented demo map.
+
+The guided demo opens a prepared execute. The run button temporarily locks its controls while it recomputes the selected historical cohort, then advances playback to the first qualifying warning. Reduced-motion users go directly to the computed second. One action opens a supporting round, and the paired comparison opens a real disagreement in the same selected cohort. Density uses observed defenders only. Encounter links show the proximity or recurring gunfire rule for an individual evidence round. The evidence cards retain denominators, missing-position bounds and patch warnings.
+
+Desktop and evidence screenshots were captured before the redesign. The latest captures cover the workspace, edit, replay, comparison, freshness, guided run and mobile views. Browser checks cover keyboard plotting, zoom, panning, reduced-motion playback, comparison, thin-sample abstention and viewport overflow. The desktop workspace takes priority. Mobile retains editing, zoom buttons and vertical navigation. Pan is available via Shift-drag or a middle mouse button. The expanded workspace uses the browser viewport.

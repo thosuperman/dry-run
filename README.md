@@ -6,7 +6,7 @@ A coach draws the plan: each player's route, pace, holds and timing. Dry Run rep
 
 Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1 (VALORANT / Game Changers tactical scouting).
 
-![Plan comparison](docs/screenshots/04-plan-comparison.png)
+![Guided stress test](docs/screenshots/07-guided-stress-test.png)
 
 ## Why
 
@@ -15,6 +15,12 @@ Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1
   - **Caught:** rounds with a defender close to the route or on a recurring engagement line
   - **Clean:** rounds where every defender was observed and the route stayed clear
   - **Unclear:** rounds where the data cannot tell
+
+## Try the guided demo
+
+Open the synthetic workspace and select **Guided demo**. Run the prepared opening, inspect the first exposure and compare it against an alternate on matched rounds. The final step opens a round where the plans disagree. Edit either plan directly on the map.
+
+Use **Density** to see where observed defenders clustered at the current second. Use **Links** to show which sampled engagement line or proximity triggered exposure in a replay. Zoom with the map controls, pan with Shift-drag and press **Expand** for a full-window map.
 
 ## Features
 

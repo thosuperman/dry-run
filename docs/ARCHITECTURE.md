@@ -67,3 +67,9 @@
 The offline packager in `tools/portable.py` reads the production asset manifest in the built HTML and the synthetic index. It embeds only indexed packs labelled synthetic, along with the JavaScript and CSS, into one HTML file. In standalone mode all pack reads come from embedded content. Chromium tests open this file from disk with networking disabled and switch opponents.
 
 The local extractor validates series identity and ordered envelope sequences, skips byte-identical replayed envelopes, and binds a versioned source digest to the cached payload digest. Local packs carry a SHA-256 fingerprint over the selected cache files and metadata. Atomic replacement protects readers from partial files. Run pack generation sequentially when multiple perspectives share one output index.
+
+## Map and stress-test interaction
+
+The camera converts map coordinates to canvas coordinates for rendering and back for editing. Zoom anchors at the view center or modified wheel position. Panning updates camera offsets without mutating waypoints. Rasterizing the occupied cells once per pack keeps the floor stable during playback and camera motion. Density uses only defender positions marked observed for the selected second before each round's contact cutoff.
+
+The stress-test control calls the same evaluator as live waypoint editing and validates that the plan has at least one route with two waypoints. The preparation state lasts only until the computation and rendering complete. If a qualifying early warning exists, playback reveals the seconds leading to it. Reduced motion jumps to that second. Both workflows share the same risk, provenance and evidence machinery.
