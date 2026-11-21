@@ -1,6 +1,7 @@
 import { CELL, cellXY, DEFAULT_ABSTAIN, evaluate, evidence, HistRound, Pack, SecondResult } from './model';
 import { arrival, clonePlan, History, loadPlans, newPlan, newRoute, PACES, Plan, routeEnd, savePlans, timed } from './plan';
 import { SYNTHETIC_PRESETS } from './presets';
+import { OwnResult, roundToPlan, scoutOwn } from './selfscout';
 import { compare, Comparison, observedOutcomes, staleRounds } from './stats';
 
 interface CurvePoint { s: number; caught: number; lo: number; hi: number }
@@ -22,6 +23,7 @@ const S = {
   t: 0, focus: -1, panel: 'read', evTab: 'supports' as Ev['kind'], playing: false,
   A: null as Eval | null, B: null as Eval | null, cmp: null as Comparison | null,
   bounds: { minx: 0, miny: 0, maxx: 1, maxy: 1 }, floor: null as HTMLCanvasElement | null, floorKey: '',
+  own: null as OwnResult[] | null, ownSel: -1,
   hist: new History<Plan[]>(), drag: null as null | { r: number; i: number; moved: boolean; recorded: boolean },
 };
 const plan = () => S.plans.find(p => p.id === S.planId)!;
@@ -74,7 +76,8 @@ async function loadPack(path: string) {
   S.filters.fresh = false; $<HTMLInputElement>('fFresh').checked = false;
   const saved = loadPlans(path);
   S.plans = saved ?? (p.mode === 'synthetic' ? SYNTHETIC_PRESETS.map(x => clonePlan(x, x.name)) : [newPlan('Plan A')]);
-  S.planId = S.plans[0].id; S.cmpId = ''; S.hist.clear();
+  S.planId = S.plans[0].id; S.cmpId = ''; S.hist.clear(); S.own = null; S.ownSel = -1;
+  $('selfTab').hidden = !p.own?.rounds.length;
   overlay(null); renderPlanControls(); recompute();
 }
 
@@ -228,13 +231,26 @@ function draw() {
       if (big) { g.fillStyle = '#cbd5e1'; g.font = '11px ui-sans-serif, system-ui'; g.fillText(h.defenders[k].agent || h.defenders[k].role, px + 9, py + 4); }
     }
   }
+  // self-scout: the selected past round of our own (recorded tracks up to its first fight)
+  const ownR = S.panel === 'self' && S.own && S.ownSel >= 0 ? S.own[S.ownSel] : null;
+  if (ownR) {
+    const o = ownR.round, until = Math.min(o.x.length - 1, Math.floor(o.contact ?? 40));
+    for (let k = 0; k < (o.x[0]?.length ?? 0); k++) {
+      g.strokeStyle = 'rgba(232,121,249,.85)'; g.lineWidth = 2.5; g.beginPath(); let started = false;
+      for (let t = 0; t <= until; t++) { const x = o.x[t][k], y = o.y[t][k]; if (x < -1e8) continue; const [px, py] = v.toPx(x, y); started ? g.lineTo(px, py) : g.moveTo(px, py); started = true; }
+      g.stroke();
+      const t = Math.min(s, until); let j = t; while (j > 0 && o.x[j][k] < -1e8) j--;
+      if (o.x[j]?.[k] > -1e8) { const [px, py] = v.toPx(o.x[j][k], o.y[j][k]); g.fillStyle = '#e879f9'; g.beginPath(); g.arc(px, py, 5, 0, Math.PI * 2); g.fill(); }
+    }
+  }
   // comparison plan (ghost)
   const cp = cmpPlan();
   if (cp) { g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = 'rgba(255,181,71,.55)';
     for (const r of cp.routes) { if (r.pts.length < 2) continue; g.beginPath(); r.pts.forEach((p, j) => { const [px, py] = v.toPx(p.x, p.y); j ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); }
     g.setLineDash([]); }
-  // routes: risk ribbon + waypoints
+  // routes: risk ribbon + waypoints (faded while a past round of ours is shown)
   const pl = plan();
+  const baseA = ownR ? 0.3 : 1; g.globalAlpha = baseA;
   pl.routes.forEach((r, ri) => {
     const rr = S.A?.perRoute[ri] ?? [];
     g.lineCap = 'round';
@@ -242,10 +258,10 @@ function draw() {
       for (let k = 1; k < rr.length; k++) {
         const a = rr[k - 1], b = rr[k]; if (isNaN(a.x) || isNaN(b.x)) continue;
         const [x0, y0] = v.toPx(a.x, a.y), [x1, y1] = v.toPx(b.x, b.y);
-        g.globalAlpha = b.weak ? 0.45 : 1; g.lineWidth = ri === S.active ? 7 : 5; g.strokeStyle = riskColor(b);
+        g.globalAlpha = baseA * (b.weak ? 0.45 : 1); g.lineWidth = ri === S.active ? 7 : 5; g.strokeStyle = riskColor(b);
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
       }
-      g.globalAlpha = 1;
+      g.globalAlpha = baseA;
     } else if (r.pts.length === 1) { /* single point: nothing to colour yet */ }
     r.pts.forEach((p, i) => {
       const [px, py] = v.toPx(p.x, p.y), sel = S.sel?.r === ri && S.sel.i === i;
@@ -258,6 +274,7 @@ function draw() {
     const now = rr[s];
     if (now && !isNaN(now.x)) { const [px, py] = v.toPx(now.x, now.y); g.strokeStyle = r.color; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 10, 0, Math.PI * 2); g.stroke(); }
   });
+  g.globalAlpha = 1;
   drawChart();
 }
 function hitPoint(px: number, py: number) {
@@ -456,11 +473,53 @@ function renderCompare() {
     li.onclick = () => { focusRound(r.index, (r.aAt ?? r.bAt ?? 0)); }; dl.appendChild(li); }
 }
 
+// ================= Self-scout panel =================
+function renderSelf() {
+  const el = $('panel-self'), p = S.pack!;
+  if (!p.own?.rounds.length) { el.innerHTML = '<div class="big">No own rounds in this pack</div>'; return; }
+  if (!S.own) S.own = p.own.rounds.map(o => scoutOwn(p, S.vis, o));
+  const R = S.own, ev = R.filter(r => r.results.length), fl = ev.filter(r => r.flag !== null);
+  const med = (v: number[]) => (v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] : null);
+  const mf = med(fl.map(r => r.flag!));
+  const kind = (k: string) => ev.filter(r => r.contactKind === k);
+  const rate = (xs: OwnResult[], f: (r: OwnResult) => boolean | null) => { const v = xs.map(f).filter((b): b is boolean => b !== null); return v.length ? `${v.filter(Boolean).length}/${v.length}` : '—'; };
+  const exp = kind('expected'), sur = kind('surprise');
+  el.innerHTML = `<div class="eyebrow">${esc(p.own.team)}'s last ${R.length} attack rounds on ${esc(p.map.name)} vs ${esc(p.team.name)}'s history</div>
+    <div class="big">${fl.length} of ${ev.length} would have been flagged</div>
+    <p>${mf !== null ? `Median flag at <b>${fmt(mf)}</b>, before the real first fight. ` : ''}Each of your rounds is replayed exactly as recorded against ${esc(p.team.name)}'s defensive rounds from <i>other</i> series, so a round never meets its own defenders.</p>
+    <table class="cmp"><tr><th>First real fight came from…</th><th>Rounds</th><th>Opening duel won</th><th>Round won</th></tr>
+      <tr><th>a spot their history shows as watched</th><td>${exp.length}</td><td>${rate(exp, r => r.round.opening)}</td><td>${rate(exp, r => r.round.won)}</td></tr>
+      <tr><th>a spot their history does not show</th><td>${sur.length}</td><td>${rate(sur, r => r.round.opening)}</td><td>${rate(sur, r => r.round.won)}</td></tr></table>
+    <p class="small muted">Descriptive counts from a small sample, not a test. ${p.mode === 'synthetic' ? 'Synthetic data: this illustrates the workflow only.' : 'Across all of Cloud9\'s evaluated attack rounds this pattern was suggestive but not significant (docs/INSIGHT_C9.md).'} Use it to pick rounds for VOD review.</p>
+    <div class="sub-h">Your rounds (earliest flag first) · click to show · load to edit</div><ol class="evidence" id="ownList"></ol>`;
+  const ol = $('ownList');
+  const order = R.map((r, i) => ({ r, i })).sort((a, b) => (a.r.flag ?? 999) - (b.r.flag ?? 999));
+  for (const { r, i } of order) {
+    const o = r.round, li = document.createElement('li');
+    const tag = r.contactKind === 'surprise' ? '<span class="tagp sur">surprise</span>' : r.contactKind === 'expected' ? '<span class="tagp exp">expected</span>' : '';
+    const head = !r.results.length ? 'Not enough opponent history' : r.flag !== null ? `Flagged at ${fmt(r.flag)} (${pct(r.flagShare!)})` : `Never above 50%${r.peak !== null ? ` (peak ${pct(r.peak)})` : ''}`;
+    li.innerHTML = `<div class="t">${head} ${tag}</div><div class="m">vs ${esc(o.vs)} · ${o.date} · first fight ${o.contact !== null ? fmt(o.contact) : '—'} · opening ${o.opening === null ? '—' : o.opening ? 'won' : 'lost'} · round ${o.won ? 'won' : 'lost'}${o.style ? ` · ${esc(o.style)}` : ''}</div>
+      <button class="load" data-i="${i}">Load as plan</button>`;
+    if (i === S.ownSel) li.classList.add('on');
+    li.onclick = ev => {
+      if ((ev.target as HTMLElement).classList.contains('load')) { loadOwn(i); return; }
+      S.ownSel = S.ownSel === i ? -1 : i; if (S.ownSel >= 0) setT(r.flag ?? o.contact ?? 0); renderSelf(); draw();
+    };
+    ol.appendChild(li);
+  }
+}
+function loadOwn(i: number) {
+  const r = S.own![i], o = r.round;
+  mutate(() => { const pl = roundToPlan(o, `${S.pack!.own!.team} vs ${o.vs} ${o.date} R${o.round}`); S.plans.push(pl); S.planId = pl.id; S.active = 0; S.sel = null; renderPlanControls(); });
+  toast('Loaded as an editable plan — drag waypoints to rehearse a change'); showPanel('read');
+}
+
 // ================= panels, filters, timeline =================
 function showPanel(name: string) {
   S.panel = name; document.querySelectorAll<HTMLButtonElement>('.tabs.main button').forEach(b => b.classList.toggle('on', b.dataset.panel === name));
-  for (const p of ['read', 'evidence', 'compare']) $(`panel-${p}`).hidden = p !== name;
-  if (name === 'read') renderRead(); if (name === 'compare') renderCompare();
+  for (const p of ['read', 'evidence', 'compare', 'self']) $(`panel-${p}`).hidden = p !== name;
+  if (name === 'read') renderRead(); if (name === 'compare') renderCompare(); if (name === 'self') renderSelf();
+  draw();
 }
 document.querySelectorAll<HTMLButtonElement>('.tabs.main button').forEach(b => (b.onclick = () => showPanel(b.dataset.panel!)));
 document.querySelectorAll<HTMLButtonElement>('.tabs.sub button').forEach(b => (b.onclick = () => {

@@ -21,6 +21,20 @@ def _pos(state):
     return ((state or {}).get('game') or {}).get('position')
 
 
+GUNS = {'classic', 'shorty', 'frenzy', 'ghost', 'sheriff', 'stinger', 'spectre', 'bucky', 'judge', 'bulldog',
+        'guardian', 'phantom', 'vandal', 'marshal', 'outlaw', 'operator', 'ares', 'odin', 'melee', 'knife'}
+
+
+def _source(actor: dict, ty: str) -> str:
+    """Weapon or ability that caused the damage/kill, from the actor's state delta ('' if unknown)."""
+    g = ((actor.get('stateDelta') or {}).get('game') or {})
+    if ty == 'player-damaged-player':
+        src = g.get('damageDealtSources') or []
+        return ((src[0].get('source') or {}).get('name') or '').lower() if src else ''
+    wk = g.get('weaponKills') or ((actor.get('stateDelta') or {}).get('round') or {}).get('weaponKills') or {}
+    return next(iter(wk), '').lower() if wk else ''
+
+
 def extract_rounds(path: Path) -> list[dict]:
     """One record per completed round: sides, roster/agents, snapshots of all 10 positions, contacts, casts, plant."""
     rounds, cur, rolled = [], None, set()
@@ -51,7 +65,7 @@ def extract_rounds(path: Path) -> list[dict]:
                 ap, tp = _pos(a.get('state')), _pos(tg.get('state'))
                 at, tt = cur['teams'].get(a.get('id')), cur['teams'].get(tg.get('id'))
                 if ap and tp and at and tt and at != tt:
-                    cur['contacts'].append((t - cur['start'], ty[7:10], a['id'], tg['id'], ap['x'], ap['y'], tp['x'], tp['y']))
+                    cur['contacts'].append((t - cur['start'], ty[7:10], a['id'], tg['id'], ap['x'], ap['y'], tp['x'], tp['y'], _source(a, ty)))
             elif ty == 'player-used-ability':
                 ap = _pos(a.get('state'))
                 if ap:

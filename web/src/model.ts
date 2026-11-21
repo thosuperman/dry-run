@@ -18,6 +18,13 @@ export interface Pack {
   calib: { w: number[] | null; features: string[]; rows: number; synthetic?: boolean };
   min_rounds: number; patch_notes?: { patch: string; change: string; status?: string; abilities?: string[] }[];
   history: HistRound[];
+  own?: { team: string; rounds: OwnRound[] };
+}
+/** One of our own past attack rounds on this map: causal attacker positions per second (-1e9 = unknown). */
+export interface OwnRound {
+  id: string; series: string; round: number; date: string; patch: string; event: string; vs: string;
+  contact: number | null; won: boolean; opening: boolean | null; plant: number | null; style?: string;
+  agents: string[]; x: number[][]; y: number[][];
 }
 
 export const cellId = (x: number, y: number) => (Math.floor(x / CELL) + OFFSET) * STRIDE + (Math.floor(y / CELL) + OFFSET);
@@ -64,12 +71,19 @@ export const DEFAULT_ABSTAIN: Abstain = { minEffective: 8, maxUnknownShare: 1.01
 
 /** Evaluate one or more attacker routes second by second against the opponent's historical rounds. */
 export function evaluate(pack: Pack, vis: Set<number>, routes: Waypoint[][], abstain = DEFAULT_ABSTAIN, rounds?: HistRound[]): SecondResult[] {
+  const end = Math.min(pack.seconds - 1, Math.max(0, ...routes.map(r => (r.length ? Math.floor(r[r.length - 1].t) : 0))));
+  const points: [number, number][][] = [];
+  for (let s = 0; s <= end; s++) points.push(routes.map(r => routeAt(r, s)).filter((p): p is [number, number] => p !== null));
+  return evaluatePoints(pack, vis, points, abstain, rounds);
+}
+
+/** Core evaluation over explicit attacker positions per second (index = second). */
+export function evaluatePoints(pack: Pack, vis: Set<number>, points: [number, number][][], abstain = DEFAULT_ABSTAIN, rounds?: HistRound[]): SecondResult[] {
   const hist = rounds ?? pack.history;
   const out: SecondResult[] = [];
-  const end = Math.min(pack.seconds - 1, Math.max(0, ...routes.map(r => (r.length ? Math.floor(r[r.length - 1].t) : 0))));
   let surv = 1;
-  for (let s = 0; s <= end; s++) {
-    const pts = routes.map(r => routeAt(r, s)).filter((p): p is [number, number] => p !== null);
+  for (let s = 0; s < points.length; s++) {
+    const pts = points[s];
     const res: SecondResult = { s, x: pts[0]?.[0] ?? NaN, y: pts[0]?.[1] ?? NaN, exposed: 0, safe: 0, unknown: 0, unusable: 0,
       share: null, lo: null, hi: null, hazard: null, cumulative: null, abstain: true, weak: s >= abstain.weakAfter, perRound: [] };
     if (!pts.length) { out.push(res); continue; }

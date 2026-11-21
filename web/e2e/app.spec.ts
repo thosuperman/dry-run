@@ -101,3 +101,17 @@ test('production build contains only synthetic packs', () => {
   for (const dir of readdirSync(dist)) for (const f of readdirSync(join(dist, dir)))
     if (f.endsWith('.json') && f !== 'index.json') expect(readFileSync(join(dist, dir, f), 'utf8').slice(0, 300)).toMatch(/"mode":\s*"synthetic"/);
 });
+
+test('self-scout replays our past rounds and loads one as an editable plan', async ({ page }) => {
+  await open(page);
+  await page.getByRole('tab', { name: 'Self-scout' }).click();
+  const panel = page.locator('#panel-self');
+  await expect(panel).toContainText('would have been flagged');
+  await expect(panel).toContainText('other');                                         // own series excluded
+  await panel.locator('#ownList li').first().click();
+  await expect(panel.locator('#ownList li.on')).toHaveCount(1);
+  await panel.locator('#ownList .load').first().click();
+  await expect(page.locator('#planSel option:checked')).toContainText('Your team vs');
+  await expect(page.locator('.routebar .player')).not.toHaveCount(0);
+  await expect(page.locator('#panel-read')).toContainText('fully observed rounds');
+});

@@ -135,6 +135,30 @@ def team_pack(team_id: str, team_name: str, map_name: str, rounds: list[dict], m
                 min_rounds=NMIN, patch_notes=PATCH_NOTES, history=hist)
 
 
+OWN_MAX = 40   # most recent own attack rounds per map
+
+
+def own_rounds(map_rounds: list[dict], own_ids: set, labels: dict, limit: int = OWN_MAX) -> list[dict]:
+    """Our team's real attack rounds on this map, as causal attacker tracks (stale positions are dropped)."""
+    mine = sorted([r for r in map_rounds if any(t in own_ids for t, sd in r['sides'].items() if sd == 'attacker')],
+                  key=lambda r: (r['date'], r['sid'], r['round']))[-limit:]
+    out = []
+    for r in mine:
+        team = [t for t, sd in r['sides'].items() if sd == 'attacker' and t in own_ids][0]
+        X, Y = route_causal(r)
+        fc = model.first_contact(r)
+        fk = next((c for c in sorted(r['contacts']) if c[1] == 'kil'), None)
+        out.append(dict(
+            id=f"{r['sid']}-{r['game'][:8]}-{r['round']}", series=r['sid'], round=r['round'], date=r['date'], patch=r.get('patch', ''),
+            event=labels['event'].get(r['sid'], ''), vs=labels['teams'].get(r['def_team'], r['def_team']),
+            contact=(round(fc, 2) if fc is not None else None), won=(r['winner'] == team),
+            opening=(None if fk is None else r['teams'].get(fk[2]) == team), plant=(round(r['plant'], 1) if r['plant'] is not None else None),
+            agents=[r['agents'].get(p, '') for p in r['att'][:5]],
+            x=np.where(np.isnan(X), -1e9, np.round(X)).astype(int).tolist(),
+            y=np.where(np.isnan(Y), -1e9, np.round(Y)).astype(int).tolist()))
+    return out
+
+
 def write_json(obj, path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, separators=(',', ':')))

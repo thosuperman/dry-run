@@ -94,3 +94,8 @@ table.cmp td.disc { color: var(--text); font-weight: 700; background: #1a2230; }
 
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } #map { max-height: none; } .legend .hint { margin-left: 0; } }
 @media (max-width: 640px) { .bar { padding: 8px 12px; } .layout { padding: 10px 12px; } .field select { min-width: 140px; } .brand .tag { display: none; } }
+
+.evidence li { position: relative; } .evidence .load { position: absolute; right: 8px; top: 8px; font-size: 11px; padding: 2px 8px; }
+.evidence li .t { padding-right: 96px; }
+.tagp { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
+.tagp.sur { background: #3a1a1c; color: #ffb3b5; } .tagp.exp { background: #10291e; color: #8ff0b8; }

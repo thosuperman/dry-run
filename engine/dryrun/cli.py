@@ -89,6 +89,24 @@ def cmd_packs(a):
     pack.write_json(index, out / 'index.json')
 
 
+def cmd_own(a):
+    """Add our team's own attack rounds to existing local packs built for that perspective (no map refit needed)."""
+    from . import pack
+    data = Path(a.data); cache = Path(a.cache) if a.cache else _default_cache(data); out = Path(a.out)
+    rounds, labels = load_rounds(data, cache)
+    own_ids = {i for i, n in labels['teams'].items() if n == a.team}
+    if not own_ids: sys.exit(f'unknown team {a.team!r}')
+    idx = json.loads((out / 'index.json').read_text())
+    by_map = collections.defaultdict(list)
+    for r in rounds: by_map[r['map']].append(r)
+    for entry in idx['packs']:
+        if entry.get('perspective') != a.team: continue
+        f = out / entry['file']; p = json.loads(f.read_text())
+        own = pack.own_rounds(by_map[p['map']['name']], own_ids, labels)
+        p['own'] = dict(team=a.team, rounds=own); pack.write_json(p, f)
+        print(f"  {entry['file']}: {len(own)} own attack rounds on {p['map']['name']}")
+
+
 def cmd_synthetic(a):
     from .synth import build_synthetic
     build_synthetic(Path(a.out), seed=a.seed)
@@ -100,6 +118,8 @@ def main(argv=None):
     e = sub.add_parser('extract'); e.add_argument('--data', required=True); e.add_argument('--cache'); e.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2) - 2)); e.set_defaults(fn=cmd_extract)
     p = sub.add_parser('packs'); p.add_argument('--data', required=True); p.add_argument('--cache'); p.add_argument('--out', default='web/public/packs/local')
     p.add_argument('--opponents-of', default='Cloud9'); p.add_argument('--max-opponents', type=int, default=8); p.add_argument('--maps-per-opponent', type=int, default=3); p.set_defaults(fn=cmd_packs)
+    o = sub.add_parser('own'); o.add_argument('--data', required=True); o.add_argument('--cache'); o.add_argument('--out', default='web/public/packs/local')
+    o.add_argument('--team', default='Cloud9'); o.set_defaults(fn=cmd_own)
     s = sub.add_parser('synthetic'); s.add_argument('--out', default='web/public/packs/synthetic'); s.add_argument('--seed', type=int, default=7); s.set_defaults(fn=cmd_synthetic)
     a = ap.parse_args(argv); a.fn(a)
 

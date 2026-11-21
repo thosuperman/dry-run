@@ -90,6 +90,41 @@ def _round(rng, g, setup, rid, date, patch, vs):
                 x=np.round(X).astype(int).tolist(), y=np.round(Y).astype(int).tolist(), obs=obs.astype(int).tolist())
 
 
+OWN_STYLES = {   # (route waypoints in cells for 5 attackers, typical first-fight time, win prob) - invented
+    'A rush':  ([[(42, 6), (22, 10), (14, 12), (14, 38), (16, 48)], [(40, 5), (20, 9), (12, 12), (12, 38), (10, 46)],
+                 [(44, 6), (24, 10), (16, 12), (16, 36)], [(42, 6), (42, 20)], [(46, 6), (60, 10)]], 11, .42),
+    'A split': ([[(42, 6), (22, 10), (14, 12), (14, 40)], [(43, 6), (42, 24), (42, 38), (40, 44), (30, 48)],
+                 [(44, 6), (42, 26), (42, 38)], [(40, 6), (20, 9), (12, 14)], [(46, 6), (62, 10)]], 16, .5),
+    'B slow':  ([[(44, 6), (60, 10), (70, 12), (70, 30), (70, 40), (66, 48)], [(46, 6), (62, 9), (72, 12), (72, 30), (74, 42)],
+                 [(45, 6), (64, 10), (70, 26)], [(42, 6), (42, 22)], [(40, 6), (22, 10)]], 27, .57),
+}
+
+
+def _own_round(rng, rid, date, vs):
+    style = rng.choice(list(OWN_STYLES), p=[.4, .3, .3])
+    routes, t_fight, pwin = OWN_STYLES[style]
+    slow = style == 'B slow'
+    X = np.full((SECONDS, 5), -1e9); Y = np.full((SECONDS, 5), -1e9)
+    for k, wp in enumerate(routes):
+        pts = [np.array(p, float) + rng.normal(0, .6, 2) for p in wp]
+        speed = (2.0 if slow else 3.6) * rng.uniform(.9, 1.1)            # cells per second
+        t = 0.0; seg = []
+        for a, b in zip(pts, pts[1:]):
+            d = np.linalg.norm(b - a) / speed; seg.append((t, t + d, a, b)); t += d
+        for s in range(SECONDS):
+            pos = pts[-1]
+            for t0, t1, a, b in seg:
+                if t0 <= s <= t1: pos = a + (b - a) * ((s - t0) / max(t1 - t0, 1e-6)); break
+            if rng.random() < .35 and s > 2: continue                     # positions only refresh on events
+            X[s, k], Y[s, k] = (pos + .5) * CELL
+    contact = float(np.clip(rng.normal(t_fight, 3), 3, 70))
+    won = bool(rng.random() < pwin); opening = bool(rng.random() < (pwin + .05))
+    return dict(id=f'own-{rid}', series=f'own-s{rid // 12}', round=rid % 12 + 1, date=date, patch='S1.1' if rid >= 10 else 'S1.0',
+                event=EVENTS[rid % 3], vs=vs, contact=round(contact, 2), won=won, opening=opening,
+                plant=(round(contact + rng.uniform(4, 12), 1) if won and rng.random() < .7 else None), style=style,
+                agents=['Spark', 'Veil', 'Lantern', 'Warden', 'Anchor'], x=np.round(X).astype(int).tolist(), y=np.round(Y).astype(int).tolist())
+
+
 def build_synthetic(out: Path, seed: int = 7):
     rng = np.random.default_rng(seed)
     g = _layout()
@@ -123,7 +158,8 @@ def build_synthetic(out: Path, seed: int = 7):
                     h0=[round(float(v), 5) for v in h0], hopp=[round(float(v), 5) for v in h0],
                     calib=dict(w=[-0.4, 0.95, 1.6], features=['intercept', 'logit_hopp', 'exposure'], rows=0, synthetic=True),
                     min_rounds=15, patch_notes=[dict(patch='S1.1', change='Recon cooldown 40 s -> 60 s (invented for the demo)')],
-                    history=hist)
+                    history=hist,
+                    own=dict(team='Your team', rounds=[_own_round(rng, ti * 100 + i, f'2026-0{1 + i // 10}-{2 + (i * 3) % 26:02d}', ['Team Stratus', 'Team Alto', 'Team Halo'][i % 3]) for i in range(30)]))
         fn = f'synthetic_{ti}.json'
         out.mkdir(parents=True, exist_ok=True)
         (out / fn).write_text(json.dumps(pack, separators=(',', ':')))

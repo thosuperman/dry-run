@@ -50,11 +50,22 @@ def history_arrays(r: dict, players: list[str]) -> dict:
     return dict(X=X, Y=Y, O=O, until=float(until), contact=fc)
 
 
+def is_gunfire(c) -> bool:
+    """True for weapon damage/kills. Ability damage (mollies, darts, grenades) can travel over walls, so it is
+    not evidence of a line of sight. Older caches without a source field are kept as before."""
+    if len(c) < 9 or not c[8]:
+        return len(c) < 9
+    from .feed import GUNS
+    return c[8] in GUNS
+
+
 def sightline_counts(rounds: list[dict]) -> collections.Counter:
-    """Count fight lines (damage/kill, attacker cell <-> victim cell) with a one-cell blur on each end."""
+    """Count gunfire lines (attacker cell <-> victim cell) with a one-cell blur on each end."""
     cnt = collections.Counter()
     for r in rounds:
         for c in r['contacts']:
+            if not is_gunfire(c):
+                continue
             a = int(cell_id(c[4], c[5])); b = int(cell_id(c[6], c[7]))
             for d in NEIGHBOURS:
                 cnt[int(pair_key(a + d, b))] += 1
