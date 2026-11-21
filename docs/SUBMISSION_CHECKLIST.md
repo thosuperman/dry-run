@@ -33,7 +33,7 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 
 | Gate | How to verify | Last result |
 |---|---|---|
-| Engine unit tests | `cd engine && .venv/bin/python -m pytest -q` | ✅ 11 passed (2026-11-22, command line and IDEA pytest runner) |
+| Engine unit tests | `cd engine && .venv/bin/python -m pytest -q` | ✅ 12 passed on the command line (2026-11-22); 11 in the IDEA pytest runner before the restarted-feed test was added |
 | Web unit tests incl. TS↔Python parity | `cd web && npx vitest run` | ✅ 4 files, 16 passed (2026-11-22, command line and IDEA Vitest runner) |
 | End-to-end in Chromium (desktop + mobile, self-scout, comparison, filters, build guard) | `cd web && npx playwright test` | ✅ 22 passed, 3 on-demand capture jobs skipped (2026-11-22). Every test now fails on any uncaught page error. Includes the disk-only judge build, resize during load, pack switching and off-map position clusters |
 | Typecheck | `cd web && npx tsc --noEmit` | ✅ |

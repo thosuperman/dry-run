@@ -12,9 +12,16 @@ def _ts(s: str) -> float:
 
 
 def envelopes(path: Path):
+    """Validated envelopes of the series' final transmission.
+
+    A file can hold the series more than once: the feed restarts at sequence 1 with ``grid-started-feed``
+    (two hackathon files hold an aborted session two days before the scheduled match). Only the last
+    transmission is kept. Exact replayed envelopes are skipped; any other out-of-order sequence is an error.
+    """
     expected_series = path.name.removeprefix('events_').removesuffix('_grid.jsonl.zst')
     previous = -1
-    signatures = {}
+    signatures: dict[int, bytes] = {}
+    transmission: list[dict[str, Any]] = []
     with path.open('rb') as fh, zstandard.ZstdDecompressor().stream_reader(fh) as reader:
         for line_number, line in enumerate(io.TextIOWrapper(reader, encoding='utf-8'), 1):
             try:
@@ -32,14 +39,18 @@ def envelopes(path: Path):
                 if signatures.get(sequence) == signature:
                     continue
                 if sequence <= previous:
-                    raise ValueError('conflicting or out-of-order sequenceNumber')
+                    if sequence == 1 and any(e['type'] == 'grid-started-feed' for e in events):
+                        transmission, signatures = [], {}          # the feed restarted: a later transmission
+                    else:
+                        raise ValueError('conflicting or out-of-order sequenceNumber')
                 signatures[sequence] = signature
                 previous = sequence
             except (KeyError, ValueError, TypeError, AttributeError) as error:
                 raise ValueError(f'{path.name}, line {line_number}: {error}') from error
-            yield envelope
+            transmission.append(envelope)
     if previous < 0:
         raise ValueError(f'{path.name}: empty feed')
+    yield from transmission
 
 
 def _pos(state: dict[str, Any] | None) -> dict[str, Any] | None:

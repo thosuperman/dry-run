@@ -139,3 +139,8 @@ The strict historical self-scout sensitivity run reproduced the GC comparison bu
 ## Full benchmark reproduction
 
 A fresh run from the 41,401 usable cached rounds reproduced all 195,447 evaluated seconds in 435 held-out series. We batched the historical exposure calculation across seconds and resampled per-series loss totals for the bootstrap. Against the archived v3 artifacts, all 14 map-folds matched on feature rows, targets, selected thresholds, exclusion counts and predictions. The maximum absolute probability difference was zero. The pooled log-loss gain remained 1.3% (95% series-bootstrap interval 1.2–1.5%). This reproduction preserves the historical benchmark specification and its limitations above.
+
+
+## Known issue: two feeds with a restarted transmission (found 2026-11-22)
+
+Two of the 857 feeds (`2855006`, `2890336`, Game Changers LATAM, no Cloud9 team) contain the series twice. An aborted session two days before the scheduled match is followed by the real match, and the sequence numbers restart at 1. The round caches used for every v3 result in this report contained both copies: 62 and 47 rounds instead of 29 and 23. The extractor now keeps only the last transmission, the one that matches the scheduled start in `series.csv`. The benchmark has not been re-run on the corrected caches. Two series out of 857 are unlikely to move the reported figures, but that is an expectation, not a measurement.

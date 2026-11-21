@@ -36,7 +36,7 @@ def _extract_one(args):
     from .feed import extract_rounds
     src, dst = args
     manifest = dst.with_suffix('.sha256')
-    key = 'round-cache-v1 ' + _digest(src)
+    key = 'round-cache-v2 ' + _digest(src)
     if manifest.exists() and dst.exists():
         if manifest.read_text() == key + ' ' + _digest(dst):
             return 0

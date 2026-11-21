@@ -49,3 +49,15 @@ def test_dataset_fingerprint_tracks_only_inputs_used(tmp_path):
     assert cli.dataset_digest(tmp_path, tmp_path, {'selected'}) == original
     (tmp_path / 'meta/games.csv').write_text('updated')
     assert cli.dataset_digest(tmp_path, tmp_path, {'selected'}) != original
+
+
+def test_restarted_feed_keeps_only_the_last_transmission(tmp_path):
+    import json
+    import zstandard
+
+    path = tmp_path / 'events_17_grid.jsonl.zst'
+    def env(seq, day, kind):
+        return dict(seriesId='17', sequenceNumber=seq, occurredAt=f'2025-02-{day:02d}T00:00:00Z', events=[{'type': kind}])
+    records = [env(1, 9, 'grid-started-feed'), env(2, 9, 'aborted'), env(1, 11, 'grid-started-feed'), env(2, 11, 'played')]
+    path.write_bytes(zstandard.ZstdCompressor().compress('\n'.join(map(json.dumps, records)).encode()))
+    assert [e['events'][0]['type'] for e in feed.envelopes(path)] == ['grid-started-feed', 'played']
