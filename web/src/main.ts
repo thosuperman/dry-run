@@ -11,6 +11,8 @@ interface Eval { combined: SecondResult[]; perRoute: SecondResult[][]; curve: Cu
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const mapCv = $<HTMLCanvasElement>('map'), chartCv = $<HTMLCanvasElement>('chart'), scrub = $<HTMLInputElement>('scrub');
+const planSel = $<HTMLSelectElement>('planSel'), cmpSel = $<HTMLSelectElement>('cmpSel'), freshBox = $<HTMLInputElement>('fFresh');
+const playBtn = $('play'), helpDlg = $('helpDlg');
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -73,7 +75,7 @@ async function loadPack(path: string) {
   $('notice').textContent = p.notice;
   const note = p.patch_notes?.at(-1);
   $('fFreshWrap').hidden = !note; if (note) $('fFreshLabel').textContent = `Only rounds from patch ${note.patch} on`;
-  S.filters.fresh = false; $<HTMLInputElement>('fFresh').checked = false;
+  S.filters.fresh = false; freshBox.checked = false;
   const saved = loadPlans(path);
   S.plans = saved ?? (p.mode === 'synthetic' ? SYNTHETIC_PRESETS.map(x => clonePlan(x, x.name)) : [newPlan('Plan A')]);
   S.planId = S.plans[0].id; S.cmpId = ''; S.hist.clear(); S.own = null; S.ownSel = -1;
@@ -129,11 +131,11 @@ function renderPlanControls() {
     sel.innerHTML = withNone ? '<option value="">— none —</option>' : '';
     for (const p of S.plans) { if (withNone && p.id === S.planId) continue; const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); }
   };
-  opts($<HTMLSelectElement>('planSel'), false); $<HTMLSelectElement>('planSel').value = S.planId;
-  opts($<HTMLSelectElement>('cmpSel'), true); $<HTMLSelectElement>('cmpSel').value = S.cmpId;
+  opts(planSel, false); planSel.value = S.planId;
+  opts(cmpSel, true); cmpSel.value = S.cmpId;
 }
-$<HTMLSelectElement>('planSel').onchange = e => { S.planId = (e.target as HTMLSelectElement).value; if (S.cmpId === S.planId) S.cmpId = ''; S.active = 0; S.sel = null; renderPlanControls(); recompute(); };
-$<HTMLSelectElement>('cmpSel').onchange = e => { S.cmpId = (e.target as HTMLSelectElement).value; if (S.cmpId) showPanel('compare'); recompute(); };
+planSel.onchange = e => { S.planId = (e.target as HTMLSelectElement).value; if (S.cmpId === S.planId) S.cmpId = ''; S.active = 0; S.sel = null; renderPlanControls(); recompute(); };
+cmpSel.onchange = e => { S.cmpId = (e.target as HTMLSelectElement).value; if (S.cmpId) showPanel('compare'); recompute(); };
 $('planNew').onclick = () => mutate(() => { const p = newPlan(`Plan ${String.fromCharCode(65 + S.plans.length % 26)}`); S.plans.push(p); S.planId = p.id; S.active = 0; renderPlanControls(); });
 $('planDup').onclick = () => mutate(() => { const c = clonePlan(plan()); S.plans.push(c); S.cmpId = S.planId; S.planId = c.id; renderPlanControls(); toast('Duplicated — now comparing against the original'); showPanel('compare'); });
 $('planDel').onclick = () => {
@@ -253,7 +255,7 @@ function draw() {
       g.strokeStyle = 'rgba(232,121,249,.85)'; g.lineWidth = 2.5; g.beginPath(); let started = false;
       for (let t = 0; t <= until; t++) { const x = o.x[t][k], y = o.y[t][k]; if (x < -1e8) continue; const [px, py] = v.toPx(x, y); started ? g.lineTo(px, py) : g.moveTo(px, py); started = true; }
       g.stroke();
-      const t = Math.min(s, until); let j = t; while (j > 0 && o.x[j][k] < -1e8) j--;
+      let j = Math.min(s, until); while (j > 0 && o.x[j][k] < -1e8) j--;
       if (o.x[j]?.[k] > -1e8) { const [px, py] = v.toPx(o.x[j][k], o.y[j][k]); g.fillStyle = '#e879f9'; g.beginPath(); g.arc(px, py, 5, 0, Math.PI * 2); g.fill(); }
     }
   }
@@ -417,7 +419,7 @@ function renderRead() {
   const est = '';
   el.innerHTML = `${head}${big}${curve}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}${est}`;
   drawCurve($<HTMLCanvasElement>('curveA'), [{ c: A.curve, color: '#4aa8ff', label: pl.name }]);
-  const fl = document.getElementById('freshLink'); if (fl) fl.onclick = e => { e.preventDefault(); $<HTMLInputElement>('fFresh').checked = true; S.filters.fresh = true; recompute(); showPanel('evidence'); };
+  const fl = document.getElementById('freshLink'); if (fl) fl.onclick = e => { e.preventDefault(); freshBox.checked = true; S.filters.fresh = true; recompute(); showPanel('evidence'); };
 }
 
 // ================= Evidence panel =================
@@ -541,15 +543,15 @@ document.querySelectorAll<HTMLButtonElement>('.tabs.sub button').forEach(b => (b
 }));
 $<HTMLSelectElement>('fRecency').onchange = e => { S.filters.recency = (e.target as HTMLSelectElement).value; S.focus = -1; recompute(); };
 $<HTMLSelectElement>('fOutcome').onchange = e => { S.filters.outcome = (e.target as HTMLSelectElement).value; S.focus = -1; recompute(); };
-$<HTMLInputElement>('fFresh').onchange = e => { S.filters.fresh = (e.target as HTMLInputElement).checked; S.focus = -1; recompute(); };
+freshBox.onchange = e => { S.filters.fresh = (e.target as HTMLInputElement).checked; S.focus = -1; recompute(); };
 function setT(s: number) { S.t = Math.max(0, Math.min(Number(scrub.max), Math.round(s))); scrub.value = String(S.t); $('clock').textContent = fmt(S.t); draw(); }
 scrub.oninput = () => setT(Number(scrub.value));
 function togglePlay() {
-  S.playing = !S.playing; $('play').textContent = S.playing ? '❚❚' : '▶';
+  S.playing = !S.playing; playBtn.textContent = S.playing ? '❚❚' : '▶';
   const tick = () => { if (!S.playing) return; setT(S.t >= Number(scrub.max) ? 0 : S.t + 1); setTimeout(tick, 220); }; tick();
 }
-$('play').onclick = togglePlay;
-$('helpBtn').onclick = () => ($('helpDlg').hidden = false); $('helpClose').onclick = () => ($('helpDlg').hidden = true);
+playBtn.onclick = togglePlay;
+$('helpBtn').onclick = () => (helpDlg.hidden = false); $('helpClose').onclick = () => (helpDlg.hidden = true);
 
 window.addEventListener('keydown', e => {
   const tag = (e.target as HTMLElement).tagName; if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
@@ -564,13 +566,13 @@ window.addEventListener('keydown', e => {
   else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
   else if (e.key === 'ArrowRight') setT(S.t + (e.shiftKey ? 5 : 1));
   else if (e.key === 'ArrowLeft') setT(S.t - (e.shiftKey ? 5 : 1));
-  else if (e.key === '?') $('helpDlg').hidden = !$('helpDlg').hidden;
-  else if (e.key === 'Escape') { $('helpDlg').hidden = true; S.sel = null; if (S.focus >= 0) focusRound(S.focus); else draw(); }
+  else if (e.key === '?') helpDlg.hidden = !helpDlg.hidden;
+  else if (e.key === 'Escape') { helpDlg.hidden = true; S.sel = null; if (S.focus >= 0) focusRound(S.focus); else draw(); }
 });
 window.addEventListener('resize', () => { S.floor = null; draw(); if (S.panel === 'read') renderRead(); if (S.panel === 'compare') renderCompare(); });
 window.addEventListener('error', ev => toast(`Something went wrong: ${ev.message}`));
 window.addEventListener('hashchange', () => {
   const sel = $<HTMLSelectElement>('pack'), want = decodeURIComponent(location.hash.slice(1));
-  if (want !== S.packPath && [...sel.options].some(o => o.value === want)) { sel.value = want; loadPack(want); }
+  if (want !== S.packPath && [...sel.options].some(o => o.value === want)) { sel.value = want; void loadPack(want); }
 });
-loadIndex();
+void loadIndex();

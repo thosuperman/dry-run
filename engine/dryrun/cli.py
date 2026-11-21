@@ -5,6 +5,7 @@
   dryrun synthetic --out web/public/packs/synthetic            # public demo packs from a made-up map
 """
 from __future__ import annotations
+from typing import Any
 import argparse, collections, csv, json, os, pickle, sys
 from multiprocessing import Pool
 from pathlib import Path
@@ -71,7 +72,7 @@ def cmd_packs(a):
     for r in rounds:
         by_map[r['map']].append(r)
     idx_path = out / 'index.json'
-    index = json.loads(idx_path.read_text()) if idx_path.exists() else dict(kind='index', mode='grid-local', packs=[])
+    index: dict[str, Any] = json.loads(idx_path.read_text()) if idx_path.exists() else dict(kind='index', mode='grid-local', packs=[])
     index['packs'] = [p for p in index['packs'] if p.get('perspective', a.opponents_of) != a.opponents_of]
     own_series = frozenset(r['sid'] for r in rounds if set(r['sides']) & target_ids)
     mm_cache = {}
@@ -86,7 +87,7 @@ def cmd_packs(a):
             fn = f"{tid}_{m}.json"; pack.write_json(p, out / fn)
             index['packs'].append(dict(file=fn, team=teams.get(tid, tid), map=m, rounds=len(p['history']),
                                        perspective=a.opponents_of, latest=p['history'][-1]['date'] if p['history'] else ''))
-            print(f'  {teams.get(tid, tid):24s} {m:8s} {len(p["history"])} rounds -> {fn}', flush=True)
+            print(f'  {str(teams.get(tid, tid)):24s} {m:8s} {len(p["history"])} rounds -> {fn}', flush=True)
     pack.write_json(index, out / 'index.json')
 
 
