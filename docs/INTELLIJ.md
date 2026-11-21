@@ -22,7 +22,8 @@ This page covers developing, running, debugging and testing Dry Run in IntelliJ 
      cd engine && uv venv .venv && uv pip install -e '.[dev]' --python .venv/bin/python
      ```
 
-   - Then **Settings → Project → Python Interpreter → Add → Existing → `engine/.venv/bin/python`**.
+   - Then **File → Project Structure → SDKs → + → Add Python SDK from disk → Existing environment → `engine/.venv/bin/python`**, and under **Modules → dry-run** add a **Python** facet that uses it. In IDEA (as opposed to PyCharm) the project starts as a plain module, so the facet is needed.
+   - If IDEA creates a new venv instead (for example `.venv` at the repo root), install the engine into it: `uv pip install -e 'engine[dev]' --python .venv/bin/python`. The Python run configurations use the module's interpreter, so either venv works.
 3. **Node:** **Settings → Languages & Frameworks → Node.js**, pick Node 22 or later. Then run `npm install` in `web/`. IDEA offers this automatically on `package.json`.
 4. **Playwright browser** (once): `cd web && npx playwright install chromium`.
 5. **Optional (local GRID mode only):** clone `stl-hackathon-2026-grid-starter` next to this repo, never inside it.
