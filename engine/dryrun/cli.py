@@ -70,7 +70,9 @@ def cmd_packs(a):
     by_map = collections.defaultdict(list)
     for r in rounds:
         by_map[r['map']].append(r)
-    index = dict(kind='index', mode='grid-local', perspective=a.opponents_of, packs=[])
+    idx_path = out / 'index.json'
+    index = json.loads(idx_path.read_text()) if idx_path.exists() else dict(kind='index', mode='grid-local', packs=[])
+    index['packs'] = [p for p in index['packs'] if p.get('perspective', a.opponents_of) != a.opponents_of]
     mm_cache = {}
     for tid, _n in opp.most_common(a.max_opponents):
         counts = collections.Counter(r['map'] for r in rounds if r['def_team'] == tid)
@@ -81,7 +83,8 @@ def cmd_packs(a):
                 print(f'map model {m} ...', flush=True); mm_cache[m] = pack.map_model(by_map[m])
             p = pack.team_pack(tid, teams.get(tid, tid), m, by_map[m], mm_cache[m], labels)
             fn = f"{tid}_{m}.json"; pack.write_json(p, out / fn)
-            index['packs'].append(dict(file=fn, team=teams.get(tid, tid), map=m, rounds=len(p['history'])))
+            index['packs'].append(dict(file=fn, team=teams.get(tid, tid), map=m, rounds=len(p['history']),
+                                       perspective=a.opponents_of, latest=p['history'][-1]['date'] if p['history'] else ''))
             print(f'  {teams.get(tid, tid):24s} {m:8s} {len(p["history"])} rounds -> {fn}', flush=True)
     pack.write_json(index, out / 'index.json')
 

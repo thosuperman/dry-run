@@ -1,44 +1,23 @@
 // Statistics over per-round outcomes. Every number here is a historical frequency with its uncertainty.
 import type { HistRound, SecondResult } from './model';
 
-/** Per historical round: when the route was first exposed, or when that round stopped being informative. */
-export interface RoundOutcome { index: number; caughtAt: number | null; censoredAt: number | null }
-
-/** caughtAt = first exposed second. If an unobserved second (or the round's own first contact) comes first,
- *  the round is censored there: we cannot say the route stayed clear, so it leaves the risk set. */
-export function outcomes(results: SecondResult[], nRounds: number): RoundOutcome[] {
-  const out: RoundOutcome[] = [];
-  for (let i = 0; i < nRounds; i++) {
-    let caughtAt: number | null = null, censoredAt: number | null = null;
+/** Per historical round: first exposure seen at a moment when EVERY defender was observed, and how many such
+ *  moments the round has up to the horizon. Observation depends on the round and the second, never on the plan,
+ *  so two plans judged this way face exactly the same blind spots: missing data favours neither. */
+export interface RoundOutcome { index: number; caughtAt: number | null; observed: number }
+const fullMask = (h: HistRound) => (1 << h.defenders.length) - 1;
+export function observedOutcomes(results: SecondResult[], rounds: HistRound[], horizon: number): RoundOutcome[] {
+  return rounds.map((h, i) => {
+    let caughtAt: number | null = null, observed = 0;
     for (const r of results) {
-      const pr = r.perRound[i];
-      if (!pr || pr.status === null) { censoredAt = r.s; break; }      // round already in contact / over
-      if (pr.status === 1) { caughtAt = r.s; break; }
-      if (pr.status === -1) { censoredAt = r.s; break; }               // unobserved: stop, never assume safe
+      if (r.s > horizon) break;
+      const pr = r.perRound[i]; if (!pr || pr.status === null) break;          // round already in its own fight
+      if (h.obs[r.s] !== fullMask(h)) continue;                                // a defender unobserved: no verdict here
+      observed++;
+      if (pr.status === 1 && caughtAt === null) caughtAt = r.s;
     }
-    if (caughtAt === null && censoredAt === null && results.length) censoredAt = results[results.length - 1].s + 1;
-    out.push({ index: i, caughtAt, censoredAt });
-  }
-  return out;
-}
-
-export interface CurvePoint { s: number; caught: number; lo: number; hi: number; atRisk: number }
-/** Kaplan-Meier estimate of P(route caught by s) with a log-log 95% interval (Greenwood). */
-export function caughtCurve(outs: RoundOutcome[], until: number): CurvePoint[] {
-  let surv = 1, varSum = 0; const pts: CurvePoint[] = [];
-  for (let s = 0; s <= until; s++) {
-    const atRisk = outs.filter(o => (o.caughtAt ?? Infinity) >= s && (o.censoredAt ?? Infinity) > s).length;
-    const d = outs.filter(o => o.caughtAt === s).length;
-    if (atRisk > 0 && d > 0) { surv *= 1 - d / atRisk; if (atRisk > d) varSum += d / (atRisk * (atRisk - d)); }
-    let lo = 1 - surv, hi = 1 - surv;
-    if (surv > 0 && surv < 1 && varSum > 0) {
-      const se = Math.sqrt(varSum) / Math.abs(Math.log(surv)), z = 1.96;
-      const a = Math.pow(surv, Math.exp(z * se)), b = Math.pow(surv, Math.exp(-z * se));
-      lo = 1 - b; hi = 1 - a;
-    }
-    pts.push({ s, caught: 1 - surv, lo, hi, atRisk });
-  }
-  return pts;
+    return { index: i, caughtAt, observed };
+  });
 }
 
 /** Two-sided exact McNemar test on discordant rounds (b: only A caught, c: only B caught). */
@@ -55,15 +34,14 @@ export interface Comparison {
   pValue: number; verdict: 'A safer' | 'B safer' | 'no detectable difference' | 'not enough shared evidence';
   rounds: { index: number; a: 'caught' | 'clear'; b: 'caught' | 'clear'; aAt: number | null; bAt: number | null }[];
 }
-/** Paired comparison on the same historical rounds: is each plan caught by the shared horizon?
- *  Only rounds observed for BOTH plans up to the horizon (or caught earlier) are compared; the rest are excluded. */
-export function compare(a: RoundOutcome[], b: RoundOutcome[], horizon: number, minPairs = 10): Comparison {
-  const status = (o: RoundOutcome) => o.caughtAt !== null && o.caughtAt <= horizon ? 'caught' : (o.censoredAt ?? Infinity) > horizon ? 'clear' : null;
+/** Paired comparison on the same rounds and the same fully observed moments up to a single pre-set horizon.
+ *  Rounds with fewer than minObserved such moments are excluded (identical for both plans). */
+export function compare(a: RoundOutcome[], b: RoundOutcome[], horizon: number, minPairs = 10, minObserved = 3): Comparison {
   const rounds: Comparison['rounds'] = []; let excluded = 0;
   a.forEach((oa, i) => {
-    const sa = status(oa), sb = status(b[i]);
-    if (!sa || !sb) { excluded++; return; }
-    rounds.push({ index: oa.index, a: sa, b: sb, aAt: oa.caughtAt, bAt: b[i].caughtAt });
+    const ob = b[i];
+    if (Math.min(oa.observed, ob.observed) < minObserved) { excluded++; return; }
+    rounds.push({ index: oa.index, a: oa.caughtAt !== null ? 'caught' : 'clear', b: ob.caughtAt !== null ? 'caught' : 'clear', aAt: oa.caughtAt, bAt: ob.caughtAt });
   });
   const both = rounds.filter(r => r.a === 'caught' && r.b === 'caught').length;
   const onlyA = rounds.filter(r => r.a === 'caught' && r.b === 'clear').length;

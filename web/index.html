@@ -4,46 +4,105 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dry Run</title>
+  <meta name="description" content="Rehearse a VALORANT execute against the opponent's real defensive rounds." />
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
   <header class="bar">
-    <div class="brand"><span class="logo">◇</span> Dry Run <span class="tag">rehearse the execute against their real rounds</span></div>
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2 22 12 12 22 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 12h10M12 7v10" stroke="currentColor" stroke-width="1.5" opacity=".6"/></svg></span>
+      <div><div class="name">Dry Run</div><div class="tag">Rehearse your execute against their real rounds</div></div>
+    </div>
     <div class="controls">
-      <span id="mode" class="chip"></span>
-      <label>Opponent · map <select id="pack"></select></label>
-      <label>Pace <select id="speed"><option value="540">Run 5.4 m/s</option><option value="300">Walk 3.0 m/s</option></select></label>
-      <label>Start <input id="start" type="number" min="0" max="60" value="0" step="1" /> s</label>
-      <button id="hold" title="Wait 3 s at the last waypoint">Hold +3 s</button>
-      <button id="undo">Undo</button>
-      <button id="clear">Clear</button>
+      <span id="mode" class="chip">Loading…</span>
+      <label class="field"><span>Opponent · map</span><select id="pack" aria-label="Opponent and map"></select></label>
+      <label class="field"><span>Plan</span>
+        <span class="planbox"><select id="planSel" aria-label="Plan"></select><input id="planName" aria-label="Plan name" hidden maxlength="60" /></span></label>
+      <div class="btns">
+        <button id="planNew" title="New plan">New</button>
+        <button id="planDup" title="Duplicate plan">Duplicate</button>
+        <button id="planRename" title="Rename plan">Rename</button>
+        <button id="planDel" title="Delete plan">Delete</button>
+      </div>
+      <label class="field"><span>Compare with</span><select id="cmpSel" aria-label="Compare with plan"></select></label>
+      <div class="btns">
+        <button id="undo" title="Undo (Ctrl/⌘ Z)" aria-label="Undo">↶</button>
+        <button id="redo" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo">↷</button>
+        <button id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Help">?</button>
+      </div>
     </div>
   </header>
+
   <main class="layout">
-    <section class="mapwrap">
-      <canvas id="map" aria-label="Map: click to add waypoints to your route"></canvas>
+    <section class="stage">
+      <div id="routebar" class="routebar"></div>
+      <div class="mapwrap">
+        <canvas id="map" aria-label="Tactical map. Click to add waypoints, drag to move, right-click to delete."></canvas>
+        <div id="mapOverlay" class="overlay" hidden></div>
+        <div class="youattack">You attack · they defend</div>
+      </div>
       <div class="legend">
-        <span><i class="sw red"></i>seen in many of their rounds</span>
-        <span><i class="sw amber"></i>sometimes</span>
-        <span><i class="sw green"></i>rarely</span>
+        <span><i class="sw red"></i>caught in ≥ 50% of their rounds</span>
+        <span><i class="sw amber"></i>25–50%</span>
+        <span><i class="sw green"></i>&lt; 25%</span>
         <span><i class="sw grey"></i>not enough evidence</span>
-        <span class="hint">Click the map to draw your route. Waypoint times follow the pace.</span>
+        <span class="hint">Click: add waypoint · Drag: move · Right-click: delete · Double-click: hold +3 s</span>
       </div>
     </section>
+
     <aside class="side">
-      <div id="notice" class="notice"></div>
-      <div id="summary" class="card"></div>
-      <div id="patch" class="card warn" hidden></div>
-      <div class="card">
-        <div class="tabs"><button data-tab="supports" class="on">Caught</button><button data-tab="contradicts">Clean</button><button data-tab="unclear">Unclear</button></div>
+      <nav class="tabs main" role="tablist">
+        <button role="tab" data-panel="read" class="on">Read</button>
+        <button role="tab" data-panel="evidence">Evidence <b id="evCount"></b></button>
+        <button role="tab" data-panel="compare">Compare</button>
+      </nav>
+      <div id="panel-read" class="panel"></div>
+      <div id="panel-evidence" class="panel" hidden>
+        <div class="filters">
+          <label>Recency <select id="fRecency"><option value="all">All rounds</option><option value="30">Latest 30</option><option value="15">Latest 15</option></select></label>
+          <label>Outcome <select id="fOutcome"><option value="all">Any</option><option value="won">They won</option><option value="lost">They lost</option></select></label>
+          <label id="fFreshWrap" hidden><input type="checkbox" id="fFresh" /> <span id="fFreshLabel"></span></label>
+        </div>
+        <div id="evSummary" class="small muted"></div>
+        <div class="tabs sub"><button data-ev="supports" class="on">Caught <b id="cSup"></b></button><button data-ev="contradicts">Clean <b id="cCon"></b></button><button data-ev="unclear">Unclear <b id="cUnc"></b></button></div>
         <ol id="evidence" class="evidence"></ol>
+        <div id="roundDetail" class="detail" hidden></div>
       </div>
+      <div id="panel-compare" class="panel" hidden></div>
+      <div id="notice" class="notice"></div>
     </aside>
-    <section class="timeline card">
-      <div class="tl-head"><button id="play">▶</button><input id="scrub" type="range" min="0" max="89" value="0" /><span id="clock">0:00</span><span id="focus"></span></div>
-      <canvas id="chart" aria-label="Exposure over time"></canvas>
+
+    <section class="timeline">
+      <div class="tl-head">
+        <button id="play" aria-label="Play">▶</button>
+        <input id="scrub" type="range" min="0" max="89" value="0" aria-label="Round time" />
+        <span id="clock">0:00</span>
+        <span id="focus" class="focus"></span>
+      </div>
+      <canvas id="chart" aria-label="Share of their rounds in which the route was exposed, per second"></canvas>
     </section>
   </main>
+
+  <div id="helpDlg" class="dialog" hidden role="dialog" aria-label="Keyboard shortcuts">
+    <div class="dialog-body">
+      <h3>Keyboard shortcuts</h3>
+      <dl>
+        <dt>Click map</dt><dd>Add waypoint to the selected player</dd>
+        <dt>Drag waypoint</dt><dd>Move it (times follow the pace)</dd>
+        <dt>Right-click / Delete</dt><dd>Remove waypoint</dd>
+        <dt>Double-click / H</dt><dd>Hold 3 s at waypoint</dd>
+        <dt>1 – 5</dt><dd>Select player route</dd>
+        <dt>N</dt><dd>Add player route</dd>
+        <dt>Space</dt><dd>Play / pause the round</dd>
+        <dt>← / →</dt><dd>Step 1 s (Shift: 5 s)</dd>
+        <dt>Ctrl/⌘ Z · Ctrl/⌘ Shift Z</dt><dd>Undo · Redo</dd>
+        <dt>Esc</dt><dd>Clear selection / close</dd>
+      </dl>
+      <p class="small muted">Numbers are historical frequencies from the opponent's real defensive rounds, with 95% intervals. Unobserved defenders are never counted as safe. Nothing here predicts whether a round is won.</p>
+      <button id="helpClose">Close</button>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden></div>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

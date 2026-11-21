@@ -18,7 +18,7 @@ describe('exposure model', () => {
     const res = evaluate(pack, vis, [fixture.route]);
     const quiet = res.filter(r => r.unknown > 0);
     expect(quiet.length).toBeGreaterThan(0);
-    for (const r of res) if (r.exposed + r.safe < 10) expect(r.abstain).toBe(true);
+    for (const r of res) if (r.exposed + r.safe < 8) expect(r.abstain).toBe(true);
   });
   it('labels evidence rounds as supporting, contradicting or unclear', () => {
     const res = evaluate(pack, vis, [fixture.route]);

@@ -17,6 +17,14 @@ for n in 'sova breach skye kay/o fade gekko tejo'.split(): ROLE[n] = 'initiator'
 for n in 'brimstone omen viper astra harbor clove'.split(): ROLE[n] = 'controller'
 for n in 'killjoy cypher sage chamber deadlock vyse veto'.split(): ROLE[n] = 'sentinel'
 
+# Mechanical changes measured in the dataset itself (gate/cooldown_by_patch.py). Only behaviour observed in the
+# data is stated; we do not quote patch notes we have not verified.
+PATCH_NOTES = [dict(
+    patch='11.08', status='observed in data',
+    change='fast recasts (<55 s) of Recon Bolt, Haunt and Fault Line fell from about 45% to about 12% of recasts '
+           'after this patch, consistent with longer initiator cooldowns',
+    abilities=['recon-bolt', 'haunt', 'fault-line'])]
+
 HMAX = 60       # most recent defensive rounds kept per opponent/map
 NMIN = 15       # below this the app abstains
 
@@ -124,7 +132,7 @@ def team_pack(team_id: str, team_name: str, map_name: str, rounds: list[dict], m
                 team=dict(id=team_id, name=team_name), side='defender', seconds=SECONDS,
                 h0=[round(float(v), 5) for v in mm['h0']], hopp=[round(float(v), 5) for v in hopp],
                 calib=dict(w=mm['calib'], features=['intercept', 'logit_hopp', 'exposure'], rows=mm['calib_rows']),
-                min_rounds=NMIN, history=hist)
+                min_rounds=NMIN, patch_notes=PATCH_NOTES, history=hist)
 
 
 def write_json(obj, path: Path):

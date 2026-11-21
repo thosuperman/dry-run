@@ -1,214 +1,498 @@
-import { CELL, cellXY, evaluate, evidence, Pack, SecondResult, Waypoint } from './model';
+import { CELL, cellXY, DEFAULT_ABSTAIN, evaluate, evidence, HistRound, Pack, SecondResult } from './model';
+import { arrival, clonePlan, History, loadPlans, newPlan, newRoute, PACES, Plan, routeEnd, savePlans, timed } from './plan';
+import { SYNTHETIC_PRESETS } from './presets';
+import { compare, Comparison, observedOutcomes, staleRounds } from './stats';
+
+interface CurvePoint { s: number; caught: number; lo: number; hi: number }
 
 type Ev = ReturnType<typeof evidence>[number];
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const mapCv = $<HTMLCanvasElement>('map'), chartCv = $<HTMLCanvasElement>('chart');
-const scrub = $<HTMLInputElement>('scrub');
+interface Eval { combined: SecondResult[]; perRoute: SecondResult[][]; curve: CurvePoint[]; ev: Ev[]; end: number }
 
-const state = {
-  pack: null as Pack | null, vis: new Set<number>(), route: [] as Waypoint[], results: [] as SecondResult[], ev: [] as Ev[],
-  t: 0, tab: 'supports' as 'supports' | 'contradicts' | 'unclear', focus: -1, playing: false,
-  bounds: { minx: 0, miny: 0, maxx: 1, maxy: 1 }, floor: null as HTMLCanvasElement | null,
-};
-
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const mapCv = $<HTMLCanvasElement>('map'), chartCv = $<HTMLCanvasElement>('chart'), scrub = $<HTMLInputElement>('scrub');
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
-const riskColor = (r: SecondResult) => r.abstain || r.share === null ? '#6b7280' : r.share >= 0.5 ? '#ff5a5f' : r.share >= 0.25 ? '#ffb547' : '#3ccf8e';
+const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const riskColor = (r: SecondResult | undefined) => !r || r.abstain || r.share === null ? '#6b7280' : r.share >= 0.5 ? '#ff5a5f' : r.share >= 0.25 ? '#ffb547' : '#3ccf8e';
 
-// ---------- loading ----------
+const S = {
+  packPath: '', pack: null as Pack | null, vis: new Set<number>(), rounds: [] as HistRound[],
+  filters: { recency: 'all', outcome: 'all', fresh: false },
+  plans: [] as Plan[], planId: '', cmpId: '', active: 0, sel: null as { r: number; i: number } | null,
+  t: 0, focus: -1, panel: 'read', evTab: 'supports' as Ev['kind'], playing: false,
+  A: null as Eval | null, B: null as Eval | null, cmp: null as Comparison | null,
+  bounds: { minx: 0, miny: 0, maxx: 1, maxy: 1 }, floor: null as HTMLCanvasElement | null, floorKey: '',
+  hist: new History<Plan[]>(), drag: null as null | { r: number; i: number; moved: boolean; recorded: boolean },
+};
+const plan = () => S.plans.find(p => p.id === S.planId)!;
+const cmpPlan = () => S.plans.find(p => p.id === S.cmpId) ?? null;
+
+function toast(msg: string) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout((toast as any).h); (toast as any).h = setTimeout(() => (t.hidden = true), 2200); }
+
+// ================= loading =================
 async function loadIndex() {
   const sel = $<HTMLSelectElement>('pack'); sel.innerHTML = '';
-  for (const [dir, label] of [['local', 'GRID (local)'], ['synthetic', 'Synthetic']] as const) {
+  for (const [dir, label] of [['synthetic', 'Synthetic demo (public)'], ['local', 'GRID data (local, restricted)']] as const) {
     try {
-      const r = await fetch(`./packs/${dir}/index.json`); if (!r.ok) continue;
-      const idx = await r.json();
-      const g = document.createElement('optgroup'); g.label = label;
-      for (const p of idx.packs) { const o = document.createElement('option'); o.value = `${dir}/${p.file}`; o.textContent = `${p.team} · ${p.map} (${p.rounds} rounds)`; g.appendChild(o); }
+      const r = await fetch(`./packs/${dir}/index.json`, { cache: 'no-store' }); if (!r.ok) continue;
+      const idx = await r.json(); const g = document.createElement('optgroup'); g.label = label;
+      for (const p of idx.packs) {
+        const o = document.createElement('option'); o.value = `${dir}/${p.file}`;
+        o.textContent = `${p.team} · ${p.map}${p.perspective && p.perspective !== 'Your team' ? ` — ${p.perspective} opponent` : ''} (${p.rounds})`; g.appendChild(o);
+      }
       sel.appendChild(g);
-    } catch { /* pack folder absent */ }
+    } catch { /* folder absent */ }
   }
+  if (!sel.options.length) { overlay('No opponent packs found. Run <code>dryrun synthetic</code> to create the demo packs.'); return; }
   sel.onchange = () => loadPack(sel.value);
-  if (sel.value) await loadPack(sel.value);
+  const fromHash = decodeURIComponent(location.hash.slice(1));
+  if ([...sel.options].some(o => o.value === fromHash)) sel.value = fromHash;
+  await loadPack(sel.value);
 }
 
 async function loadPack(path: string) {
-  const pack: Pack = await (await fetch(`./packs/${path}`)).json();
-  state.pack = pack; state.vis = new Set(pack.vis.pairs); state.route = []; state.focus = -1; state.t = 0;
-  let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
-  for (const id of pack.map.walk) { const [x, y] = cellXY(id); minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); }
-  const pad = 4 * CELL; state.bounds = { minx: minx - pad, miny: miny - pad, maxx: maxx + pad, maxy: maxy + pad };
-  state.floor = null; scrub.max = String(pack.seconds - 1);
-  const chip = $('mode'); chip.textContent = pack.mode === 'synthetic' ? 'SYNTHETIC DEMO' : 'LOCAL GRID DATA · RESTRICTED';
-  chip.className = `chip ${pack.mode === 'synthetic' ? 'synthetic' : 'local'}`;
-  $('notice').textContent = pack.notice;
-  recompute();
+  overlay('Loading opponent rounds…');
+  try {
+    const r = await fetch(`./packs/${path}`); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const pack = (await r.json()) as Pack;
+    if (pack.kind !== 'pack' || !Array.isArray(pack.history) || !pack.map?.walk) throw new Error('not a Dry Run pack');
+    S.pack = pack; S.packPath = path; S.vis = new Set(pack.vis.pairs); S.focus = -1; S.t = 0; S.sel = null; S.active = 0;
+    history.replaceState(null, '', `#${encodeURIComponent(path)}`);
+  } catch (e) { overlay(`Could not load this pack (${esc(String((e as Error).message))}).`); return; }
+  const p = S.pack!;
+  // robust bounds: a few stray cells (spurious positions outside the map) must not shrink the real map
+  const xs = p.map.walk.map(id => cellXY(id)[0]).sort((a, b) => a - b), ys = p.map.walk.map(id => cellXY(id)[1]).sort((a, b) => a - b);
+  const q = (v: number[], f: number) => v[Math.min(v.length - 1, Math.max(0, Math.round(f * (v.length - 1))))];
+  const minx = q(xs, 0.005), maxx = q(xs, 0.995), miny = q(ys, 0.005), maxy = q(ys, 0.995);
+  const pad = 6 * CELL; S.bounds = { minx: minx - pad, miny: miny - pad, maxx: maxx + pad, maxy: maxy + pad }; S.floor = null;
+  scrub.max = String(p.seconds - 1);
+  const chip = $('mode'); chip.textContent = p.mode === 'synthetic' ? 'SYNTHETIC DEMO DATA' : 'LOCAL GRID DATA · RESTRICTED';
+  chip.className = `chip ${p.mode === 'synthetic' ? 'synthetic' : 'local'}`;
+  $('notice').textContent = p.notice;
+  const note = p.patch_notes?.at(-1);
+  $('fFreshWrap').hidden = !note; if (note) $('fFreshLabel').textContent = `Only rounds from patch ${note.patch} on`;
+  S.filters.fresh = false; $<HTMLInputElement>('fFresh').checked = false;
+  const saved = loadPlans(path);
+  S.plans = saved ?? (p.mode === 'synthetic' ? SYNTHETIC_PRESETS.map(x => clonePlan(x, x.name)) : [newPlan('Plan A')]);
+  S.planId = S.plans[0].id; S.cmpId = ''; S.hist.clear();
+  overlay(null); renderPlanControls(); recompute();
 }
 
-// ---------- geometry ----------
+function overlay(html: string | null) { const o = $('mapOverlay'); o.hidden = !html; if (html) o.innerHTML = html; }
+
+// ================= compute =================
+function filteredRounds(p: Pack): HistRound[] {
+  let r = [...p.history];
+  const note = p.patch_notes?.at(-1);
+  if (S.filters.fresh && note) { const stale = new Set(staleRounds(r, note.patch)); r = r.filter((_, i) => !stale.has(i)); }
+  if (S.filters.outcome !== 'all') r = r.filter(h => (S.filters.outcome === 'won') === h.won);
+  if (S.filters.recency !== 'all') r = r.slice(-Number(S.filters.recency));
+  return r;
+}
+
+function evalPlan(pl: Plan): Eval | null {
+  const p = S.pack!; const routes = pl.routes.filter(r => r.pts.length >= 2);
+  if (!routes.length || S.rounds.length < p.min_rounds) return null;
+  const tr = routes.map(timed);
+  const combined = evaluate(p, S.vis, tr, DEFAULT_ABSTAIN, S.rounds);
+  const perRoute = pl.routes.map(r => (r.pts.length >= 2 ? evaluate(p, S.vis, [timed(r)], DEFAULT_ABSTAIN, S.rounds) : []));
+  const end = combined.length - 1;
+  const curve = combined.map(r => ({ s: r.s, caught: r.cumulative ?? 0, lo: r.cumulative ?? 0, hi: r.cumulative ?? 0 }));
+  return { combined, perRoute, curve, ev: evidence(p, combined, S.rounds), end };
+}
+
+let pending = 0;
+function recompute() {
+  if (!S.pack) return;
+  S.rounds = filteredRounds(S.pack);
+  if (S.focus >= S.rounds.length) S.focus = -1;
+  S.A = evalPlan(plan());
+  const c = cmpPlan(); S.B = c ? evalPlan(c) : null;
+  if (S.A && S.B) { const h = Math.min(S.A.end, S.B.end, DEFAULT_ABSTAIN.weakAfter - 1);
+    S.cmp = compare(observedOutcomes(S.A.combined, S.rounds, h), observedOutcomes(S.B.combined, S.rounds, h), h); } else S.cmp = null;
+  renderRouteBar(); renderRead(); renderEvidence(); renderCompare(); draw();
+  $<HTMLButtonElement>('undo').disabled = !S.hist.canUndo; $<HTMLButtonElement>('redo').disabled = !S.hist.canRedo;
+}
+const recomputeSoon = () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; recompute(); }); };
+function mutate(fn: () => void, record = true) {
+  if (record) S.hist.record(S.plans);
+  fn(); plan().updated = Date.now(); savePlans(S.packPath, S.plans); recompute();
+}
+
+// ================= plan controls =================
+function renderPlanControls() {
+  const opts = (sel: HTMLSelectElement, withNone: boolean) => {
+    sel.innerHTML = withNone ? '<option value="">— none —</option>' : '';
+    for (const p of S.plans) { if (withNone && p.id === S.planId) continue; const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); }
+  };
+  opts($<HTMLSelectElement>('planSel'), false); $<HTMLSelectElement>('planSel').value = S.planId;
+  opts($<HTMLSelectElement>('cmpSel'), true); $<HTMLSelectElement>('cmpSel').value = S.cmpId;
+}
+$<HTMLSelectElement>('planSel').onchange = e => { S.planId = (e.target as HTMLSelectElement).value; if (S.cmpId === S.planId) S.cmpId = ''; S.active = 0; S.sel = null; renderPlanControls(); recompute(); };
+$<HTMLSelectElement>('cmpSel').onchange = e => { S.cmpId = (e.target as HTMLSelectElement).value; if (S.cmpId) showPanel('compare'); recompute(); };
+$('planNew').onclick = () => mutate(() => { const p = newPlan(`Plan ${String.fromCharCode(65 + S.plans.length % 26)}`); S.plans.push(p); S.planId = p.id; S.active = 0; renderPlanControls(); });
+$('planDup').onclick = () => mutate(() => { const c = clonePlan(plan()); S.plans.push(c); S.cmpId = S.planId; S.planId = c.id; renderPlanControls(); toast('Duplicated — now comparing against the original'); showPanel('compare'); });
+$('planDel').onclick = () => {
+  if (S.plans.length === 1) { toast('Keep at least one plan'); return; }
+  mutate(() => { S.plans = S.plans.filter(p => p.id !== S.planId); S.planId = S.plans[0].id; if (!S.plans.some(p => p.id === S.cmpId)) S.cmpId = ''; renderPlanControls(); });
+  toast('Plan deleted — undo with Ctrl/⌘ Z');
+};
+$('planRename').onclick = () => {
+  const inp = $<HTMLInputElement>('planName'), sel = $<HTMLSelectElement>('planSel');
+  inp.value = plan().name; inp.hidden = false; sel.hidden = true; inp.focus(); inp.select();
+  const done = (save: boolean) => { if (inp.hidden) return; inp.hidden = true; sel.hidden = false;
+    if (save && inp.value.trim()) mutate(() => { plan().name = inp.value.trim(); renderPlanControls(); }); };
+  inp.onkeydown = e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+  inp.onblur = () => done(true);
+};
+$('undo').onclick = () => undoRedo(false); $('redo').onclick = () => undoRedo(true);
+function undoRedo(redo: boolean) {
+  const v = redo ? S.hist.redo(S.plans) : S.hist.undo(S.plans); if (!v) return;
+  S.plans = v; if (!S.plans.some(p => p.id === S.planId)) S.planId = S.plans[0].id;
+  if (!S.plans.some(p => p.id === S.cmpId)) S.cmpId = '';
+  S.sel = null; S.active = Math.min(S.active, plan().routes.length - 1); savePlans(S.packPath, S.plans); renderPlanControls(); recompute();
+}
+
+// ================= route bar =================
+function renderRouteBar() {
+  const bar = $('routebar'), pl = plan(); bar.innerHTML = '';
+  pl.routes.forEach((r, i) => {
+    const b = document.createElement('button'); b.className = `player ${i === S.active ? 'on' : ''}`;
+    const first = S.A?.perRoute[i]?.find(x => !x.abstain && x.share !== null && x.share >= 0.5);
+    b.innerHTML = `<i style="background:${r.color}"></i>${esc(r.name)} <span class="muted">${r.pts.length ? fmt(routeEnd(r)) : 'empty'}</span>${first ? `<span class="hot">seen ${fmt(first.s)}</span>` : ''}`;
+    b.title = `Select ${r.name} (${i + 1})`; b.onclick = () => { S.active = i; S.sel = null; renderRouteBar(); draw(); };
+    if (pl.routes.length > 1) { const x = document.createElement('span'); x.className = 'x'; x.textContent = '×'; x.title = `Remove ${r.name}`;
+      x.onclick = ev => { ev.stopPropagation(); mutate(() => { pl.routes.splice(i, 1); S.active = Math.max(0, Math.min(S.active, pl.routes.length - 1)); S.sel = null; }); }; b.appendChild(x); }
+    bar.appendChild(b);
+  });
+  if (pl.routes.length < 5) { const add = document.createElement('button'); add.textContent = '+ Player'; add.title = 'Add player route (N)'; add.onclick = addPlayer; bar.appendChild(add); }
+  const r = pl.routes[S.active]; if (!r) return;
+  const sp = document.createElement('span'); sp.className = 'spacer'; bar.appendChild(sp);
+  const pace = document.createElement('select'); pace.title = `${r.name} pace`;
+  pace.innerHTML = `<option value="${PACES.run}">Run 5.4 m/s</option><option value="${PACES.walk}">Walk 3.0 m/s</option>`; pace.value = String(r.pace);
+  pace.onchange = () => mutate(() => (r.pace = Number(pace.value)));
+  const start = document.createElement('input'); start.type = 'number'; start.min = '0'; start.max = '60'; start.step = '1'; start.value = String(r.start); start.title = `${r.name} start delay (s)`;
+  start.onchange = () => mutate(() => (r.start = Math.max(0, Math.min(60, Number(start.value) || 0))));
+  const lab = document.createElement('label'); lab.className = 'inline'; lab.append(`${r.name} `, pace, ' start ', start, ' s');
+  const hold = document.createElement('button'); hold.textContent = 'Hold +3 s'; hold.title = 'Hold at the selected (or last) waypoint (H)'; hold.onclick = holdSel;
+  const clr = document.createElement('button'); clr.textContent = 'Clear route'; clr.disabled = !r.pts.length; clr.onclick = () => mutate(() => { r.pts = []; S.sel = null; });
+  bar.append(lab, hold, clr);
+}
+function addPlayer() { const pl = plan(); if (pl.routes.length >= 5) return; mutate(() => { pl.routes.push(newRoute(pl.routes.length)); S.active = pl.routes.length - 1; S.sel = null; }); }
+function holdSel() {
+  const r = plan().routes[S.active]; if (!r?.pts.length) return;
+  const i = S.sel && S.sel.r === S.active ? S.sel.i : r.pts.length - 1;
+  mutate(() => (r.pts[i].hold += 3)); toast(`${r.name} holds ${r.pts[i].hold} s at waypoint ${i + 1}`);
+}
+
+// ================= map =================
 function view() {
-  const r = mapCv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  const { minx, miny, maxx, maxy } = state.bounds;
+  const r = mapCv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, { minx, miny, maxx, maxy } = S.bounds;
   const sc = Math.min(r.width / (maxx - minx), r.height / (maxy - miny));
   const ox = (r.width - (maxx - minx) * sc) / 2, oy = (r.height - (maxy - miny) * sc) / 2;
-  return { w: r.width, h: r.height, dpr, sc, toPx: (x: number, y: number): [number, number] => [ox + (x - minx) * sc, r.height - (oy + (y - miny) * sc)],
+  return { w: r.width, h: r.height, dpr, sc,
+    toPx: (x: number, y: number): [number, number] => [ox + (x - minx) * sc, r.height - (oy + (y - miny) * sc)],
     toWorld: (px: number, py: number): [number, number] => [minx + (px - ox) / sc, miny + (r.height - py - oy) / sc] };
 }
-
-// ---------- compute ----------
-function recompute() {
-  const p = state.pack; if (!p) return;
-  state.results = state.route.length >= 2 ? evaluate(p, state.vis, [state.route]) : [];
-  state.ev = state.results.length ? evidence(p, state.results) : [];
-  renderSummary(); renderEvidence(); draw();
-}
-
-// ---------- drawing ----------
 function drawFloor(v: ReturnType<typeof view>) {
-  const c = document.createElement('canvas'); c.width = v.w * v.dpr; c.height = v.h * v.dpr;
-  const g = c.getContext('2d')!; g.scale(v.dpr, v.dpr); g.fillStyle = '#222c3a';
+  const c = document.createElement('canvas'); c.width = Math.round(v.w * v.dpr); c.height = Math.round(v.h * v.dpr);
+  const g = c.getContext('2d')!; g.scale(v.dpr, v.dpr);
   const s = CELL * v.sc + 0.6;
-  for (const id of state.pack!.map.walk) { const [x, y] = cellXY(id); const [px, py] = v.toPx(x - CELL / 2, y + CELL / 2); g.fillRect(px, py, s, s); }
-  state.floor = c;
+  g.fillStyle = '#1b2433';
+  for (const id of S.pack!.map.walk) { const [x, y] = cellXY(id); const [px, py] = v.toPx(x - CELL / 2, y + CELL / 2); g.fillRect(px, py, s, s); }
+  g.strokeStyle = 'rgba(120,150,190,.06)'; g.lineWidth = 1;            // subtle tactical grid
+  for (let gx = 0; gx < v.w; gx += 40) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, v.h); g.stroke(); }
+  for (let gy = 0; gy < v.h; gy += 40) { g.beginPath(); g.moveTo(0, gy); g.lineTo(v.w, gy); g.stroke(); }
+  S.floor = c; S.floorKey = `${S.packPath}|${c.width}x${c.height}`;
 }
-
 function draw() {
-  const v = view(); mapCv.width = v.w * v.dpr; mapCv.height = v.h * v.dpr;
+  const v = view(); mapCv.width = Math.round(v.w * v.dpr); mapCv.height = Math.round(v.h * v.dpr);
   const g = mapCv.getContext('2d')!; g.scale(v.dpr, v.dpr); g.clearRect(0, 0, v.w, v.h);
-  if (!state.pack) return;
-  if (!state.floor || state.floor.width !== mapCv.width) drawFloor(v);
-  g.drawImage(state.floor!, 0, 0, v.w, v.h);
-  const s = state.t, hist = state.pack.history;
-  // defenders at time s: all usable rounds (faint) or the focused round
-  const idxs = state.focus >= 0 ? [state.focus] : hist.map((_, i) => i);
-  const res = state.results[s];
-  for (const i of idxs) {
-    const h = hist[i]; if (s >= h.until && state.focus < 0) continue;
+  if (!S.pack) return;
+  if (!S.floor || S.floorKey !== `${S.packPath}|${mapCv.width}x${mapCv.height}`) drawFloor(v);
+  g.drawImage(S.floor!, 0, 0, v.w, v.h);
+  const s = S.t, res = S.A?.combined[s];
+  // opponent defenders at time s
+  const idx = S.focus >= 0 ? [S.focus] : S.rounds.map((_, i) => i);
+  for (const i of idx) {
+    const h = S.rounds[i]; if (!h || (s >= h.until && S.focus < 0)) continue;
     const pr = res?.perRound[i];
     for (let k = 0; k < h.defenders.length; k++) {
-      const x = h.x[s][k], y = h.y[s][k]; if (x < -1e8) continue;
-      const observed = (h.obs[s] >> k) & 1; const [px, py] = v.toPx(x, y);
-      g.beginPath(); g.arc(px, py, state.focus >= 0 ? 6 : 3, 0, Math.PI * 2);
-      const exposedBy = pr && pr.status === 1 && pr.who === k;
-      if (!observed) { g.strokeStyle = 'rgba(160,170,185,.55)'; g.setLineDash([2, 2]); g.stroke(); g.setLineDash([]); continue; }
-      g.fillStyle = exposedBy ? 'rgba(255,90,95,.95)' : state.focus >= 0 ? 'rgba(74,168,255,.9)' : 'rgba(74,168,255,.28)'; g.fill();
+      const x = h.x[s]?.[k], y = h.y[s]?.[k]; if (x === undefined || x < -1e8) continue;
+      const observed = (h.obs[s] >> k) & 1, [px, py] = v.toPx(x, y), big = S.focus >= 0;
+      g.beginPath(); g.arc(px, py, big ? 7 : 3, 0, Math.PI * 2);
+      if (!observed) { g.strokeStyle = 'rgba(170,180,195,.5)'; g.setLineDash([2, 2]); g.stroke(); g.setLineDash([]); continue; }
+      const hit = pr?.status === 1 && pr.who === k;
+      g.fillStyle = hit ? 'rgba(255,90,95,.95)' : big ? 'rgba(74,168,255,.9)' : 'rgba(74,168,255,.25)'; g.fill();
+      if (big) { g.fillStyle = '#cbd5e1'; g.font = '11px ui-sans-serif, system-ui'; g.fillText(h.defenders[k].agent || h.defenders[k].role, px + 9, py + 4); }
     }
   }
-  // route ribbon coloured by risk
-  if (state.route.length) {
-    g.lineWidth = 6; g.lineCap = 'round';
-    for (let i = 1; i < state.results.length; i++) {
-      const a = state.results[i - 1], b = state.results[i]; if (isNaN(a.x) || isNaN(b.x)) continue;
-      const [x0, y0] = v.toPx(a.x, a.y), [x1, y1] = v.toPx(b.x, b.y);
-      g.strokeStyle = riskColor(b); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-    }
-    g.lineWidth = 1.5;
-    state.route.forEach((w, i) => {
-      const [px, py] = v.toPx(w.x, w.y); g.fillStyle = '#e6edf3'; g.beginPath(); g.arc(px, py, 4, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#8b98a8'; g.font = '11px Inter, sans-serif'; g.fillText(`${i + 1} · ${fmt(w.t)}`, px + 7, py - 7);
+  // comparison plan (ghost)
+  const cp = cmpPlan();
+  if (cp) { g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = 'rgba(255,181,71,.55)';
+    for (const r of cp.routes) { if (r.pts.length < 2) continue; g.beginPath(); r.pts.forEach((p, j) => { const [px, py] = v.toPx(p.x, p.y); j ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); }
+    g.setLineDash([]); }
+  // routes: risk ribbon + waypoints
+  const pl = plan();
+  pl.routes.forEach((r, ri) => {
+    const rr = S.A?.perRoute[ri] ?? [];
+    g.lineCap = 'round';
+    if (rr.length) {
+      for (let k = 1; k < rr.length; k++) {
+        const a = rr[k - 1], b = rr[k]; if (isNaN(a.x) || isNaN(b.x)) continue;
+        const [x0, y0] = v.toPx(a.x, a.y), [x1, y1] = v.toPx(b.x, b.y);
+        g.globalAlpha = b.weak ? 0.45 : 1; g.lineWidth = ri === S.active ? 7 : 5; g.strokeStyle = riskColor(b);
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      }
+      g.globalAlpha = 1;
+    } else if (r.pts.length === 1) { /* single point: nothing to colour yet */ }
+    r.pts.forEach((p, i) => {
+      const [px, py] = v.toPx(p.x, p.y), sel = S.sel?.r === ri && S.sel.i === i;
+      g.beginPath(); g.arc(px, py, sel ? 7 : 5, 0, Math.PI * 2); g.fillStyle = r.color; g.fill();
+      g.lineWidth = sel ? 3 : 1.5; g.strokeStyle = sel ? '#fff' : '#0b0f15'; g.stroke();
+      if (ri === S.active || sel) { g.fillStyle = '#9fb0c4'; g.font = '11px ui-sans-serif, system-ui';
+        g.fillText(`${r.name}·${i + 1} ${fmt(arrival(r, i))}${p.hold ? ` +${p.hold}s` : ''}`, px + 8, py - 8); }
     });
-    const now = state.results[s];
-    if (now && !isNaN(now.x)) { const [px, py] = v.toPx(now.x, now.y); g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 9, 0, Math.PI * 2); g.stroke(); }
-  }
+    // current position marker
+    const now = rr[s];
+    if (now && !isNaN(now.x)) { const [px, py] = v.toPx(now.x, now.y); g.strokeStyle = r.color; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 10, 0, Math.PI * 2); g.stroke(); }
+  });
   drawChart();
 }
+function hitPoint(px: number, py: number) {
+  const v = view(), pl = plan();
+  const order = [S.active, ...pl.routes.map((_, i) => i).filter(i => i !== S.active)];
+  for (const ri of order) for (let i = pl.routes[ri].pts.length - 1; i >= 0; i--) {
+    const p = pl.routes[ri].pts[i], [x, y] = v.toPx(p.x, p.y); if (Math.hypot(x - px, y - py) <= 9) return { r: ri, i };
+  }
+  return null;
+}
+const evPos = (e: MouseEvent) => { const r = mapCv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
+mapCv.addEventListener('mousedown', e => {
+  if (e.button !== 0 || !S.pack) return;
+  const [px, py] = evPos(e), hit = hitPoint(px, py);
+  if (hit) { S.sel = hit; S.active = hit.r; S.drag = { ...hit, moved: false, recorded: false }; renderRouteBar(); draw(); }
+  else S.drag = null;
+});
+window.addEventListener('mousemove', e => {
+  if (!S.drag) { if (S.pack) { const [px, py] = evPos(e); mapCv.style.cursor = hitPoint(px, py) ? 'grab' : 'crosshair'; } return; }
+  const [px, py] = evPos(e), [x, y] = view().toWorld(px, py);
+  if (!S.drag.recorded) { S.hist.record(S.plans); S.drag.recorded = true; }
+  const p = plan().routes[S.drag.r].pts[S.drag.i]; p.x = x; p.y = y; S.drag.moved = true; mapCv.style.cursor = 'grabbing'; recomputeSoon();
+});
+window.addEventListener('mouseup', () => { if (S.drag?.moved) savePlans(S.packPath, S.plans); setTimeout(() => (S.drag = null), 0); });
+mapCv.addEventListener('click', e => {
+  if (!S.pack || S.drag) return;
+  const [px, py] = evPos(e); if (hitPoint(px, py)) return;
+  const [x, y] = view().toWorld(px, py), r = plan().routes[S.active];
+  mutate(() => { r.pts.push({ x, y, hold: 0 }); S.sel = { r: S.active, i: r.pts.length - 1 }; });
+});
+mapCv.addEventListener('contextmenu', e => {
+  e.preventDefault(); const [px, py] = evPos(e), hit = hitPoint(px, py); if (!hit) return;
+  mutate(() => { plan().routes[hit.r].pts.splice(hit.i, 1); S.sel = null; });
+});
+mapCv.addEventListener('dblclick', e => {
+  const [px, py] = evPos(e), hit = hitPoint(px, py); if (!hit) return;
+  S.sel = hit; S.active = hit.r; holdSel();
+});
 
+// ================= timeline chart =================
 function drawChart() {
   const r = chartCv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  chartCv.width = r.width * dpr; chartCv.height = r.height * dpr;
+  chartCv.width = Math.round(r.width * dpr); chartCv.height = Math.round(r.height * dpr);
   const g = chartCv.getContext('2d')!; g.scale(dpr, dpr); g.clearRect(0, 0, r.width, r.height);
-  const n = state.pack?.seconds ?? 90, L = 36, B = 18, W = r.width - L - 8, H = r.height - B - 6;
+  const n = S.pack?.seconds ?? 90, L = 40, B = 18, W = r.width - L - 10, H = r.height - B - 8;
   const X = (s: number) => L + (s / (n - 1)) * W, Y = (v: number) => 6 + (1 - v) * H;
-  g.strokeStyle = '#263040'; g.fillStyle = '#8b98a8'; g.font = '11px Inter, sans-serif';
-  for (const v of [0, .5, 1]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(L + W, Y(v)); g.stroke(); g.fillText(pct(v), 2, Y(v) + 4); }
+  const weak = DEFAULT_ABSTAIN.weakAfter;
+  g.fillStyle = 'rgba(148,163,184,.06)'; g.fillRect(X(weak), 6, X(n - 1) - X(weak), H);
+  g.fillStyle = '#64748b'; g.font = '10px ui-sans-serif, system-ui'; g.fillText('beyond validated window', X(weak) + 6, 16);
+  g.strokeStyle = '#1f2937'; g.fillStyle = '#8b98a8'; g.font = '11px ui-sans-serif, system-ui';
+  for (const v of [0, 0.5, 1]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(L + W, Y(v)); g.stroke(); g.fillText(pct(v), 4, Y(v) + 4); }
   for (let s = 0; s < n; s += 15) g.fillText(fmt(s), X(s) - 10, r.height - 3);
-  const R = state.results;
-  for (const x of R) {   // unknown share: grey bars
-    const tot = x.exposed + x.safe + x.unknown; if (!tot) continue;
-    g.fillStyle = 'rgba(107,114,128,.35)'; const u = x.unknown / tot; g.fillRect(X(x.s) - 2, Y(u), 4, Y(0) - Y(u));
-  }
-  g.fillStyle = 'rgba(74,168,255,.18)';  // Wilson band
-  g.beginPath(); let started = false;
-  for (const x of R) if (x.lo !== null) { started ? g.lineTo(X(x.s), Y(x.hi!)) : g.moveTo(X(x.s), Y(x.hi!)); started = true; }
-  for (const x of [...R].reverse()) if (x.lo !== null) g.lineTo(X(x.s), Y(x.lo));
-  g.fill();
-  for (let i = 1; i < R.length; i++) {
-    const a = R[i - 1], b = R[i]; if (a.share === null || b.share === null) continue;
-    g.strokeStyle = riskColor(b); g.lineWidth = 2.5; g.setLineDash(b.abstain ? [3, 3] : []);
-    g.beginPath(); g.moveTo(X(a.s), Y(a.share)); g.lineTo(X(b.s), Y(b.share)); g.stroke();
-  }
-  g.setLineDash([]); g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(state.t), 4); g.lineTo(X(state.t), Y(0)); g.stroke();
+  const R = S.A?.combined ?? [];
+  for (const x of R) { const tot = x.exposed + x.safe + x.unknown; if (!tot) continue; const u = x.unknown / tot;
+    g.fillStyle = 'rgba(107,114,128,.28)'; g.fillRect(X(x.s) - 2, Y(u), 4, Y(0) - Y(u)); }
+  g.fillStyle = 'rgba(74,168,255,.16)'; g.beginPath(); let st = false;
+  for (const x of R) if (x.lo !== null && !x.abstain) { st ? g.lineTo(X(x.s), Y(x.hi!)) : g.moveTo(X(x.s), Y(x.hi!)); st = true; }
+  for (const x of [...R].reverse()) if (x.lo !== null && !x.abstain) g.lineTo(X(x.s), Y(x.lo)); g.fill();
+  const line = (rs: SecondResult[], colorFn: (r: SecondResult) => string, dash: number[]) => {
+    for (let i = 1; i < rs.length; i++) { const a = rs[i - 1], b = rs[i]; if (a.share === null || b.share === null) continue;
+      g.strokeStyle = colorFn(b); g.lineWidth = 2.5; g.setLineDash(b.abstain ? [3, 3] : dash);
+      g.beginPath(); g.moveTo(X(a.s), Y(a.share)); g.lineTo(X(b.s), Y(b.share)); g.stroke(); }
+    g.setLineDash([]);
+  };
+  if (S.B) line(S.B.combined, () => 'rgba(255,181,71,.8)', [6, 4]);
+  line(R, riskColor, []);
+  g.strokeStyle = '#e5e7eb'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(S.t), 4); g.lineTo(X(S.t), Y(0)); g.stroke();
 }
 
-// ---------- side panel ----------
-function renderSummary() {
-  const el = $('summary'), p = state.pack!;
-  if (state.route.length < 2) {
-    el.innerHTML = `<div class="muted">Opponent</div><div class="big">${p.team.name} · ${p.map.name}</div>
-      <div class="small muted">${p.history.length} defensive rounds on this map. Draw at least two waypoints to rehearse a route.</div>`;
-    $('patch').hidden = true; return;
+function drawCurve(cv: HTMLCanvasElement, curves: { c: CurvePoint[]; color: string; label: string }[]) {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  const g = cv.getContext('2d')!; g.scale(dpr, dpr);
+  const n = Math.max(1, ...curves.map(c => c.c.length - 1)), L = 34, B = 16, W = r.width - L - 8, H = r.height - B - 8;
+  const X = (s: number) => L + (s / n) * W, Y = (v: number) => 6 + (1 - v) * H;
+  g.strokeStyle = '#1f2937'; g.fillStyle = '#8b98a8'; g.font = '10px ui-sans-serif, system-ui';
+  for (const v of [0, 0.5, 1]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(L + W, Y(v)); g.stroke(); g.fillText(pct(v), 2, Y(v) + 3); }
+  for (let s = 0; s <= n; s += Math.max(5, Math.round(n / 5 / 5) * 5)) g.fillText(fmt(s), X(s) - 9, r.height - 2);
+  for (const { c, color } of curves) {
+    g.fillStyle = color + '22'; g.beginPath(); c.forEach((p, i) => (i ? g.lineTo(X(p.s), Y(p.hi)) : g.moveTo(X(p.s), Y(p.hi))));
+    [...c].reverse().forEach(p => g.lineTo(X(p.s), Y(p.lo))); g.fill();
+    g.strokeStyle = color; g.lineWidth = 2; g.beginPath();
+    c.forEach((p, i) => { if (i) { g.lineTo(X(p.s), Y(c[i - 1].caught)); } g[i ? 'lineTo' : 'moveTo'](X(p.s), Y(p.caught)); }); g.stroke();
   }
-  const R = state.results, firstHot = R.find(r => !r.abstain && r.share !== null && r.share >= 0.5);
-  const confident = R.filter(r => !r.abstain && r.share !== null);
-  const worst = confident.reduce<SecondResult | null>((m, r) => (!m || r.share! > m.share! ? r : m), null);
-  const end = R[R.length - 1], abst = R.filter(r => r.abstain).length;
-  const head = firstHot
-    ? `<div class="big">Likely seen by ${fmt(firstHot.s)}</div><div>A defender had an established sightline or was within 8 m at that point in <b>${firstHot.exposed} of ${firstHot.exposed + firstHot.safe}</b> fully observed rounds (${pct(firstHot.share!)}, 95% CI ${pct(firstHot.lo!)}–${pct(firstHot.hi!)}).</div>`
-    : worst ? `<div class="big">No point above 50%</div><div>Highest exposure ${pct(worst.share!)} at ${fmt(worst.s)} (${worst.exposed} of ${worst.exposed + worst.safe} rounds, CI ${pct(worst.lo!)}–${pct(worst.hi!)}).</div>`
-    : `<div class="big abstain">Not enough evidence</div>`;
-  const cum = p.calib.w && end.cumulative !== null && !p.calib.synthetic
-    ? `<div class="small muted">Calibrated chance of first contact by ${fmt(end.s)}: ${pct(end.cumulative)} (model fitted on earlier matches).</div>` : '';
-  el.innerHTML = `<div class="muted">${p.team.name} defending ${p.map.name} · route ${fmt(state.route[0].t)}–${fmt(end.s)}</div>${head}${cum}
-    <div class="small ${abst ? 'abstain' : 'muted'}">${abst ? `${abst} of ${R.length} seconds withheld: ${R.find(r => r.abstain)?.reason}. Missing positions are never counted as safe.` : 'Every second of this route has enough observed rounds.'}</div>`;
-  const notes = p.patch_notes ?? [];
-  if (notes.length) {
-    const latest = notes[notes.length - 1];
-    const older = p.history.filter(h => h.patch < latest.patch).length;
-    $('patch').hidden = older === 0;
-    $('patch').innerHTML = `<b>Patch check.</b> ${older} of ${p.history.length} evidence rounds predate ${latest.patch}: ${latest.change}. Timings that depended on it may be stale.`;
-  } else $('patch').hidden = true;
 }
 
+// ================= Read panel =================
+function renderRead() {
+  const el = $('panel-read'), p = S.pack!, pl = plan(), A = S.A;
+  const head = `<div class="eyebrow">${esc(p.team.name)} defending ${esc(p.map.name)} · ${S.rounds.length} rounds in view</div>`;
+  if (S.rounds.length < p.min_rounds) {
+    el.innerHTML = `${head}<div class="big abstain">Not enough history</div><p>Only ${S.rounds.length} of their defensive rounds match the current filters. Dry Run needs at least ${p.min_rounds} before it reports anything. Widen the evidence filters.</p>`; return;
+  }
+  if (!A) {
+    const presets = p.mode === 'synthetic' ? `<div class="presets">${S.plans.filter(x => x.routes.some(r => r.pts.length >= 2)).slice(0, 4).map(x => `<button data-plan="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : '';
+    el.innerHTML = `${head}<div class="big">Draw the execute</div>
+      <ol class="steps"><li>Click the map to place waypoints for <b>${esc(pl.routes[S.active]?.name ?? 'P1')}</b>. Times follow the pace.</li>
+      <li>Add players with <b>+ Player</b>, holds with <b>double-click</b>.</li><li>Read where their defenders already had eyes on your route, and open the rounds behind it.</li></ol>
+      ${presets ? `<div class="small muted">Or open a prepared plan:</div>${presets}` : ''}`;
+    el.querySelectorAll<HTMLButtonElement>('[data-plan]').forEach(b => (b.onclick = () => { S.planId = b.dataset.plan!; renderPlanControls(); recompute(); }));
+    return;
+  }
+  const R = A.combined, hot = R.find(r => !r.abstain && !r.weak && r.share !== null && r.share >= 0.5);
+  const conf = R.filter(r => !r.abstain && r.share !== null);
+  const worst = conf.reduce<SecondResult | null>((m, r) => (!m || r.share! > m.share! ? r : m), null);
+  const who = (r: SecondResult) => { const ri = A.perRoute.findIndex(pr => pr[r.s] && !pr[r.s].abstain && (pr[r.s].share ?? 0) >= 0.5); return ri >= 0 ? pl.routes[ri].name : 'the group'; };
+  const big = hot
+    ? `<div class="big">${hot.lo! >= 0.5 ? 'Likely' : 'Possibly'} seen by <span class="red">${fmt(hot.s)}</span></div><p>At that moment a defender was within 8 m of, or had an established sightline to, ${who(hot)} in <b>${hot.exposed} of ${hot.exposed + hot.safe}</b> fully observed rounds (${pct(hot.share!)}, 95% CI ${pct(hot.lo!)}–${pct(hot.hi!)}).</p>`
+    : worst ? `<div class="big">No moment above 50%</div><p>Highest exposure is ${pct(worst.share!)} at ${fmt(worst.s)} (${worst.exposed} of ${worst.exposed + worst.safe} rounds, CI ${pct(worst.lo!)}–${pct(worst.hi!)}).</p>`
+    : `<div class="big abstain">Not enough evidence along this route</div>`;
+  const last = A.curve[A.curve.length - 1];
+  const caughtObs = A.ev.filter(e => e.kind === 'supports').length, clean = A.ev.filter(e => e.kind === 'contradicts').length;
+  const curve = `<div class="sub-h">${p.calib.synthetic ? 'Synthetic model' : 'Model estimate'}: chance the first fight has started, by time</div><canvas id="curveA" class="curve"></canvas>
+    <div class="small muted">By ${fmt(A.end)}: <b>${pct(last.caught)}</b>. ${p.calib.synthetic ? 'Demo weights, not fitted.' : 'Fitted on earlier matches; out of sample it improves log-loss by 1.5% over the opponent\'s own timing.'} Observed directly: the route was sighted in <b>${caughtObs}</b> rounds and stayed clear while fully observed in <b>${clean}</b>; ${S.rounds.length - caughtObs - clean} rounds can't tell.</div>`;
+  const players = pl.routes.map((r, i) => { const rr = A.perRoute[i]; if (!rr?.length) return '';
+    const f = rr.find(x => !x.abstain && !x.weak && x.share !== null && x.share >= 0.5);
+    return `<li><i style="background:${r.color}"></i>${esc(r.name)}: ${f ? `first above 50% at <b>${fmt(f.s)}</b> (${pct(f.share!)})` : 'never above 50%'}</li>`; }).join('');
+  const abst = R.filter(r => r.abstain).length, warn = R.filter(r => r.warn).length, weak = R.filter(r => r.weak).length;
+  const notes: string[] = [];
+  if (abst) notes.push(`<li class="abstain">${abst} s withheld: ${esc(R.find(r => r.abstain)!.reason ?? '')}.</li>`);
+  if (warn) notes.push(`<li>${warn} s where at least half of their rounds have a defender unobserved; those rounds are left out, never counted as safe.</li>`);
+  if (weak) notes.push(`<li>${weak} s after 0:40, where the out-of-sample check found no skill. Shown faded.</li>`);
+  const pn = p.patch_notes?.at(-1);
+  if (pn) { const stale = staleRounds(S.rounds, pn.patch).length;
+    if (stale) notes.push(`<li class="warnline"><b>Evidence freshness.</b> ${stale} of ${S.rounds.length} rounds predate patch ${esc(pn.patch)} (${esc(pn.status ?? 'recorded change')}: ${esc(pn.change)}). Possible relevance only: utility timings in those rounds may not repeat. <a href="#" id="freshLink">Use only newer rounds</a></li>`); }
+  const est = '';
+  el.innerHTML = `${head}${big}${curve}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}${est}`;
+  drawCurve($<HTMLCanvasElement>('curveA'), [{ c: A.curve, color: '#4aa8ff', label: pl.name }]);
+  const fl = document.getElementById('freshLink'); if (fl) fl.onclick = e => { e.preventDefault(); $<HTMLInputElement>('fFresh').checked = true; S.filters.fresh = true; recompute(); showPanel('evidence'); };
+}
+
+// ================= Evidence panel =================
 function renderEvidence() {
   const ol = $('evidence'); ol.innerHTML = '';
-  const list = state.ev.filter(e => e.kind === state.tab)
-    .sort((a, b) => (a.first?.s ?? 999) - (b.first?.s ?? 999) || b.round.date.localeCompare(a.round.date));
-  if (!state.route.length) { ol.innerHTML = '<li class="m">Draw a route to see the rounds behind the numbers.</li>'; return; }
-  if (!list.length) { ol.innerHTML = '<li class="m">No rounds in this group.</li>'; return; }
-  for (const e of list.slice(0, 60)) {
-    const h = e.round, li = document.createElement('li');
-    const who = e.first ? h.defenders[e.first.who] : null;
-    const line = e.kind === 'supports' ? `Seen at ${fmt(e.first!.s)} by ${who?.agent || 'defender'} (${who?.role})`
-      : e.kind === 'contradicts' ? `Route stayed clear; all defenders observed (${e.safeSec} s)` : `${e.unknownSec} s with defenders unobserved`;
-    li.innerHTML = `<div class="t">${line}</div><div class="m">vs ${h.vs} · ${h.event} · ${h.date} · patch ${h.patch || '?'} · ${h.won ? 'they won' : 'they lost'}${h.setup ? ' · ' + h.setup : ''}</div>`;
-    if (e.index === state.focus) li.classList.add('on');
-    li.onclick = () => { state.focus = state.focus === e.index ? -1 : e.index; if (e.first) setT(e.first.s); $('focus').textContent = state.focus >= 0 ? `Showing one round: vs ${h.vs}, ${h.date}` : ''; renderEvidence(); draw(); };
+  const ev = S.A?.ev ?? [];
+  const n = (k: Ev['kind']) => ev.filter(e => e.kind === k).length;
+  $('cSup').textContent = ev.length ? String(n('supports')) : ''; $('cCon').textContent = ev.length ? String(n('contradicts')) : ''; $('cUnc').textContent = ev.length ? String(n('unclear')) : '';
+  $('evCount').textContent = ev.length ? String(ev.length) : '';
+  $('evSummary').textContent = S.pack ? `Showing ${S.rounds.length} of ${S.pack.history.length} defensive rounds (${S.rounds[0]?.date ?? '—'} to ${S.rounds.at(-1)?.date ?? '—'}).` : '';
+  if (!S.A) { ol.innerHTML = `<li class="empty">${S.rounds.length < (S.pack?.min_rounds ?? 0) ? 'Too few rounds match the filters.' : 'Draw a route to see the rounds behind every number.'}</li>`; $('roundDetail').hidden = true; return; }
+  const pn = S.pack!.patch_notes?.at(-1), stale = new Set(pn ? staleRounds(S.rounds, pn.patch) : []);
+  const list = ev.filter(e => e.kind === S.evTab).sort((a, b) => (a.first?.s ?? 999) - (b.first?.s ?? 999) || b.round.date.localeCompare(a.round.date));
+  if (!list.length) ol.innerHTML = `<li class="empty">No rounds in this group.</li>`;
+  for (const e of list.slice(0, 80)) {
+    const h = e.round, li = document.createElement('li'), d = e.first ? h.defenders[e.first.who] : null;
+    const line = e.kind === 'supports' ? `Seen at ${fmt(e.first!.s)} by ${esc(d?.agent || 'a defender')} <span class="muted">(${esc(d?.role ?? '')})</span>`
+      : e.kind === 'contradicts' ? `Stayed clear — every defender observed for ${e.safeSec} s` : `${e.unknownSec} s with a defender unobserved`;
+    li.innerHTML = `<div class="t">${line}</div><div class="m">vs ${esc(h.vs)} · ${esc(h.event)} · ${h.date} · patch ${esc(h.patch || '?')} · ${h.won ? 'they won' : 'they lost'}${h.setup ? ` · ${esc(h.setup)}` : ''}${stale.has(e.index) ? ' · <span class="stale">pre-' + esc(pn!.patch) + '</span>' : ''}</div>`;
+    if (e.index === S.focus) li.classList.add('on');
+    li.onclick = () => focusRound(e.index, e.first?.s);
     ol.appendChild(li);
   }
+  renderDetail();
+}
+function focusRound(i: number, at?: number) {
+  S.focus = S.focus === i ? -1 : i; if (S.focus >= 0 && at !== undefined) setT(at);
+  const h = S.rounds[S.focus]; $('focus').textContent = h ? `Replaying one round: vs ${h.vs}, ${h.date} (Esc to exit)` : '';
+  renderEvidence(); draw();
+}
+function renderDetail() {
+  const box = $('roundDetail'), h = S.rounds[S.focus]; if (!h || !S.A) { box.hidden = true; return; }
+  const e = S.A.ev[S.focus], w = 100 / Math.max(h.until, S.A.end, 1);
+  const mark = (s: number | null | undefined, cls: string, label: string) => s == null ? '' : `<span class="mk ${cls}" style="left:${Math.min(100, s * w)}%" title="${label} ${fmt(s)}"></span>`;
+  box.hidden = false;
+  box.innerHTML = `<div class="sub-h">Round timeline</div><div class="track">${mark(e.first?.s, 'exp', 'route first exposed')}${mark(h.contact, 'con', 'their first real fight')}${mark(h.plant, 'pla', 'spike planted')}</div>
+    <div class="small muted"><span class="dot exp"></span>your route exposed ${e.first ? fmt(e.first.s) : '—'} · <span class="dot con"></span>first real fight ${h.contact != null ? fmt(h.contact) : 'none'} · <span class="dot pla"></span>plant ${h.plant != null ? fmt(h.plant) : 'none'} · ${h.won ? 'they won' : 'they lost'}</div>
+    <div class="small muted">Their defenders in this round reacted to a different attack. The marker shows where they already were, not how they would respond to yours.</div>`;
 }
 
-// ---------- interaction ----------
-function setT(s: number) { state.t = Math.max(0, Math.min(Number(scrub.max), Math.round(s))); scrub.value = String(state.t); $('clock').textContent = fmt(state.t); draw(); }
-mapCv.addEventListener('click', ev => {
-  if (!state.pack) return;
-  const v = view(), r = mapCv.getBoundingClientRect(); const [x, y] = v.toWorld(ev.clientX - r.left, ev.clientY - r.top);
-  const speed = Number(($('speed') as HTMLSelectElement).value);
-  const last = state.route[state.route.length - 1];
-  const t = last ? last.t + Math.hypot(x - last.x, y - last.y) / speed : Number(($('start') as HTMLInputElement).value);
-  state.route.push({ x, y, t }); recompute();
-});
-$('hold').onclick = () => { const l = state.route[state.route.length - 1]; if (l) { state.route.push({ ...l, t: l.t + 3 }); recompute(); } };
-$('undo').onclick = () => { state.route.pop(); recompute(); };
-$('clear').onclick = () => { state.route = []; state.focus = -1; $('focus').textContent = ''; recompute(); };
-$('start').onchange = () => { const s0 = Number(($('start') as HTMLInputElement).value); if (state.route.length) { const d = s0 - state.route[0].t; state.route.forEach(w => (w.t += d)); recompute(); } };
-scrub.oninput = () => setT(Number(scrub.value));
-document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach(b => (b.onclick = () => {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on');
-  state.tab = b.dataset.tab as typeof state.tab; renderEvidence();
+// ================= Compare panel =================
+function renderCompare() {
+  const el = $('panel-compare'), A = S.A, B = S.B, c = S.cmp, a = plan(), b = cmpPlan();
+  if (!b) { el.innerHTML = `<div class="big">Compare two plans</div><p>Pick a plan in <b>Compare with</b>, or press <b>Duplicate</b> and edit the copy. Both plans are tested on the <i>same</i> historical rounds.</p>`; return; }
+  if (!A || !B || !c) { el.innerHTML = `<div class="big abstain">Nothing to compare yet</div><p>Both plans need a route with at least two waypoints.</p>`; return; }
+  const shareAt = (E: Eval) => { const r = E.combined.filter(x => x.s <= c.horizon && x.share !== null && !x.abstain); return r.length ? Math.max(...r.map(x => x.share!)) : null; };
+  const pa = shareAt(A), pb = shareAt(B);
+  const verdict = c.verdict === 'A safer' ? `<b style="color:#4aa8ff">${esc(a.name)}</b> was caught less often` : c.verdict === 'B safer' ? `<b style="color:#ffb547">${esc(b.name)}</b> was caught less often`
+    : c.verdict === 'no detectable difference' ? 'No detectable difference' : 'Not enough shared evidence';
+  el.innerHTML = `<div class="eyebrow">Same ${c.both + c.onlyA + c.onlyB + c.neither} rounds, compared up to ${fmt(c.horizon)}</div>
+    <div class="big">${verdict}</div>
+    <div class="sub-h">Exposure per second (share of observed rounds)</div><canvas id="curveAB" class="curve"></canvas>
+    <div class="legend2"><span><i style="background:#4aa8ff"></i>${esc(a.name)}: sighted in ${c.both + c.onlyA} rounds${pa !== null ? `, peak exposure ${pct(pa)}` : ''}</span><span><i style="background:#ffb547"></i>${esc(b.name)}: ${c.both + c.onlyB} rounds${pb !== null ? `, peak ${pct(pb)}` : ''}</span></div>
+    <table class="cmp"><tr><th></th><th>${esc(b.name)} caught</th><th>${esc(b.name)} clear</th></tr>
+      <tr><th>${esc(a.name)} caught</th><td>${c.both}</td><td class="disc">${c.onlyA}</td></tr>
+      <tr><th>${esc(a.name)} clear</th><td class="disc">${c.onlyB}</td><td>${c.neither}</td></tr></table>
+    <p class="small">Both plans are judged at the same moments of the same rounds, only where every defender is observed, so blind spots hide both equally. Exact McNemar test on the ${c.onlyA + c.onlyB} rounds where they disagree: p = ${c.pValue < 0.001 ? '< 0.001' : c.pValue.toFixed(3)}. One horizon (${fmt(c.horizon)}), one test. ${c.excluded} rounds had fewer than 3 fully observed moments and were left out.</p>
+    <p class="small muted">This compares what their defenders were already doing in past rounds. It is not a causal effect: they were reacting to other attacks.</p>
+    <div class="sub-h">Rounds where the plans disagree</div><ol class="evidence" id="discList"></ol>`;
+  const sh = (E: Eval) => E.combined.slice(0, c.horizon + 1).map(x => ({ s: x.s, caught: x.share ?? 0, lo: x.lo ?? x.share ?? 0, hi: x.hi ?? x.share ?? 0 }));
+  drawCurve($<HTMLCanvasElement>('curveAB'), [{ c: sh(A), color: '#4aa8ff', label: a.name }, { c: sh(B), color: '#ffb547', label: b.name }]);
+  const dl = $('discList');
+  const disc = c.rounds.filter(r => r.a !== r.b);
+  if (!disc.length) dl.innerHTML = '<li class="empty">The plans agree on every compared round.</li>';
+  for (const r of disc.slice(0, 40)) { const h = S.rounds[r.index], li = document.createElement('li');
+    li.innerHTML = `<div class="t">${r.a === 'caught' ? `${esc(a.name)} caught at ${fmt(r.aAt!)}, ${esc(b.name)} clear` : `${esc(b.name)} caught at ${fmt(r.bAt!)}, ${esc(a.name)} clear`}</div><div class="m">vs ${esc(h.vs)} · ${h.date} · ${h.won ? 'they won' : 'they lost'}</div>`;
+    li.onclick = () => { focusRound(r.index, (r.aAt ?? r.bAt ?? 0)); }; dl.appendChild(li); }
+}
+
+// ================= panels, filters, timeline =================
+function showPanel(name: string) {
+  S.panel = name; document.querySelectorAll<HTMLButtonElement>('.tabs.main button').forEach(b => b.classList.toggle('on', b.dataset.panel === name));
+  for (const p of ['read', 'evidence', 'compare']) $(`panel-${p}`).hidden = p !== name;
+  if (name === 'read') renderRead(); if (name === 'compare') renderCompare();
+}
+document.querySelectorAll<HTMLButtonElement>('.tabs.main button').forEach(b => (b.onclick = () => showPanel(b.dataset.panel!)));
+document.querySelectorAll<HTMLButtonElement>('.tabs.sub button').forEach(b => (b.onclick = () => {
+  document.querySelectorAll('.tabs.sub button').forEach(x => x.classList.remove('on')); b.classList.add('on'); S.evTab = b.dataset.ev as Ev['kind']; renderEvidence();
 }));
-$('play').onclick = () => {
-  state.playing = !state.playing; $('play').textContent = state.playing ? '❚❚' : '▶';
-  const tick = () => { if (!state.playing) return; setT(state.t >= Number(scrub.max) ? 0 : state.t + 1); setTimeout(tick, 250); };
-  tick();
-};
-window.addEventListener('resize', () => { state.floor = null; draw(); });
+$<HTMLSelectElement>('fRecency').onchange = e => { S.filters.recency = (e.target as HTMLSelectElement).value; S.focus = -1; recompute(); };
+$<HTMLSelectElement>('fOutcome').onchange = e => { S.filters.outcome = (e.target as HTMLSelectElement).value; S.focus = -1; recompute(); };
+$<HTMLInputElement>('fFresh').onchange = e => { S.filters.fresh = (e.target as HTMLInputElement).checked; S.focus = -1; recompute(); };
+function setT(s: number) { S.t = Math.max(0, Math.min(Number(scrub.max), Math.round(s))); scrub.value = String(S.t); $('clock').textContent = fmt(S.t); draw(); }
+scrub.oninput = () => setT(Number(scrub.value));
+function togglePlay() {
+  S.playing = !S.playing; $('play').textContent = S.playing ? '❚❚' : '▶';
+  const tick = () => { if (!S.playing) return; setT(S.t >= Number(scrub.max) ? 0 : S.t + 1); setTimeout(tick, 220); }; tick();
+}
+$('play').onclick = togglePlay;
+$('helpBtn').onclick = () => ($('helpDlg').hidden = false); $('helpClose').onclick = () => ($('helpDlg').hidden = true);
+
+window.addEventListener('keydown', e => {
+  const tag = (e.target as HTMLElement).tagName; if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undoRedo(e.shiftKey); return; }
+  if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); undoRedo(true); return; }
+  if (mod) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { if (S.sel) { const sel = S.sel; mutate(() => { plan().routes[sel.r].pts.splice(sel.i, 1); S.sel = null; }); e.preventDefault(); } }
+  else if (e.key === 'h' || e.key === 'H') holdSel();
+  else if (e.key === 'n' || e.key === 'N') addPlayer();
+  else if (/^[1-5]$/.test(e.key)) { const i = Number(e.key) - 1; if (i < plan().routes.length) { S.active = i; S.sel = null; renderRouteBar(); draw(); } }
+  else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'ArrowRight') setT(S.t + (e.shiftKey ? 5 : 1));
+  else if (e.key === 'ArrowLeft') setT(S.t - (e.shiftKey ? 5 : 1));
+  else if (e.key === '?') $('helpDlg').hidden = !$('helpDlg').hidden;
+  else if (e.key === 'Escape') { $('helpDlg').hidden = true; S.sel = null; if (S.focus >= 0) focusRound(S.focus); else draw(); }
+});
+window.addEventListener('resize', () => { S.floor = null; draw(); if (S.panel === 'read') renderRead(); if (S.panel === 'compare') renderCompare(); });
+window.addEventListener('error', ev => toast(`Something went wrong: ${ev.message}`));
 loadIndex();

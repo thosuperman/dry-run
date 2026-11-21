@@ -16,7 +16,7 @@ export interface Pack {
   team: { id: string; name: string }; side: string; seconds: number;
   h0: number[]; hopp: number[];
   calib: { w: number[] | null; features: string[]; rows: number; synthetic?: boolean };
-  min_rounds: number; patch_notes?: { patch: string; change: string }[];
+  min_rounds: number; patch_notes?: { patch: string; change: string; status?: string; abilities?: string[] }[];
   history: HistRound[];
 }
 
@@ -43,6 +43,8 @@ export interface SecondResult {
   lo: number | null; hi: number | null;      // Wilson 95% interval of share
   hazard: number | null; cumulative: number | null;
   abstain: boolean; reason?: string;
+  warn?: string;                             // evidence is usable but thin or mostly unobserved
+  weak: boolean;                             // beyond the validated window (no out-of-sample skill after 40 s)
   perRound: { status: Status | null; who: number }[];
 }
 
@@ -55,8 +57,10 @@ export function wilson(k: number, n: number): [number, number] {
 
 const logit = (p: number) => { const q = Math.min(Math.max(p, 1e-4), 1 - 1e-4); return Math.log(q / (1 - q)); };
 
-export interface Abstain { minEffective: number; maxUnknownShare: number }
-export const DEFAULT_ABSTAIN: Abstain = { minEffective: 10, maxUnknownShare: 0.5 };
+export interface Abstain { minEffective: number; maxUnknownShare: number; warnUnknownShare: number; weakAfter: number }
+// minEffective: fewer fully observed rounds than this -> no number. A high unobserved share is shown as a warning:
+// the benchmark found the model keeps its skill there (docs/VALIDATION.md), and unknowns never count as safe.
+export const DEFAULT_ABSTAIN: Abstain = { minEffective: 8, maxUnknownShare: 1.01, warnUnknownShare: 0.5, weakAfter: 40 };
 
 /** Evaluate one or more attacker routes second by second against the opponent's historical rounds. */
 export function evaluate(pack: Pack, vis: Set<number>, routes: Waypoint[][], abstain = DEFAULT_ABSTAIN, rounds?: HistRound[]): SecondResult[] {
@@ -67,7 +71,7 @@ export function evaluate(pack: Pack, vis: Set<number>, routes: Waypoint[][], abs
   for (let s = 0; s <= end; s++) {
     const pts = routes.map(r => routeAt(r, s)).filter((p): p is [number, number] => p !== null);
     const res: SecondResult = { s, x: pts[0]?.[0] ?? NaN, y: pts[0]?.[1] ?? NaN, exposed: 0, safe: 0, unknown: 0, unusable: 0,
-      share: null, lo: null, hi: null, hazard: null, cumulative: null, abstain: true, perRound: [] };
+      share: null, lo: null, hi: null, hazard: null, cumulative: null, abstain: true, weak: s >= abstain.weakAfter, perRound: [] };
     if (!pts.length) { out.push(res); continue; }
     const acells = pts.map(([x, y]) => cellId(x, y));
     for (const h of hist) {
@@ -90,12 +94,14 @@ export function evaluate(pack: Pack, vis: Set<number>, routes: Waypoint[][], abs
     if (eff > 0) { res.share = res.exposed / eff; [res.lo, res.hi] = wilson(res.exposed, eff); }
     const unkShare = usable ? res.unknown / usable : 1;
     res.abstain = eff < abstain.minEffective || unkShare >= abstain.maxUnknownShare;
-    res.reason = eff < abstain.minEffective ? `only ${eff} fully observed rounds` : unkShare >= abstain.maxUnknownShare ? `${Math.round(unkShare * 100)}% of rounds unobserved here` : undefined;
+    res.reason = eff < abstain.minEffective ? `only ${eff} fully observed rounds here` : unkShare >= abstain.maxUnknownShare ? `${Math.round(unkShare * 100)}% of rounds unobserved here` : undefined;
+    if (!res.abstain && unkShare >= abstain.warnUnknownShare) res.warn = `${Math.round(unkShare * 100)}% of their rounds have a defender unobserved at this moment`;
     const w = pack.calib.w;
-    if (w && res.share !== null) {
-      res.hazard = 1 / (1 + Math.exp(-(w[0] + w[1] * logit(pack.hopp[s]) + w[2] * res.share)));
+    if (w) {
+      // with no observed round at this second, fall back to the opponent's own contact timing (baseline B1)
+      res.hazard = res.share !== null ? 1 / (1 + Math.exp(-(w[0] + w[1] * logit(pack.hopp[s]) + w[2] * res.share))) : pack.hopp[s];
       surv *= 1 - res.hazard; res.cumulative = 1 - surv;
-    } else if (res.cumulative === null && out.length) res.cumulative = out[out.length - 1].cumulative;
+    }
     out.push(res);
   }
   return out;
