@@ -36,3 +36,16 @@ def test_duplicate_envelopes_and_invalid_sequences(tmp_path):
     write(dict(envelope, seriesId='wrong'))
     with pytest.raises(ValueError, match='line 1: seriesId'):
         list(feed.envelopes(path))
+
+
+def test_dataset_fingerprint_tracks_only_inputs_used(tmp_path):
+    for name in ('val/series.csv', 'meta/games.csv', 'meta/teams.csv'):
+        file = tmp_path / name
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(name)
+    (tmp_path / 'selected.pkl').write_bytes(b'rounds')
+    original = cli.dataset_digest(tmp_path, tmp_path, {'selected'})
+    (tmp_path / 'other.pkl').write_bytes(b'unused')
+    assert cli.dataset_digest(tmp_path, tmp_path, {'selected'}) == original
+    (tmp_path / 'meta/games.csv').write_text('updated')
+    assert cli.dataset_digest(tmp_path, tmp_path, {'selected'}) != original

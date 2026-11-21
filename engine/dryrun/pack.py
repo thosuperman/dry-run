@@ -7,6 +7,7 @@ GRID-derived packs are restricted data: they are written to web/public/packs/loc
 from __future__ import annotations
 import collections, json, math
 from pathlib import Path
+from .storage import atomic_write
 import numpy as np
 from .geometry import CELL, SECONDS, cell_id
 from . import model
@@ -163,4 +164,4 @@ def own_rounds(map_rounds: list[dict], own_ids: set, labels: dict, limit: int = 
 
 def write_json(obj, path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, separators=(',', ':')))
+    atomic_write(path, json.dumps(obj, separators=(',', ':')).encode())

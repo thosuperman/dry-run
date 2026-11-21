@@ -6,9 +6,10 @@
 """
 from __future__ import annotations
 from typing import Any
-import argparse, collections, csv, hashlib, json, os, pickle, sys, tempfile
+import argparse, collections, csv, hashlib, json, os, pickle, sys
 from multiprocessing import Pool
 from pathlib import Path
+from .storage import atomic_write
 
 
 def _default_cache(data: Path) -> Path:
@@ -20,15 +21,15 @@ def _digest(path: Path) -> str:
         return hashlib.file_digest(source, 'sha256').hexdigest()
 
 
-def _replace(path: Path, content: bytes):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-        scratch = Path(temp.name)
-        try:
-            temp.write(content)
-            temp.close()
-            scratch.replace(path)
-        finally:
-            scratch.unlink(missing_ok=True)
+def dataset_digest(data: Path, cache: Path, series_ids) -> str:
+    """Fingerprint the actual round caches and metadata used to fit local packs."""
+    digest = hashlib.sha256()
+    for name in ('val/series.csv', 'meta/games.csv', 'meta/teams.csv'):
+        digest.update(f'{name} {_digest(data / name)}\n'.encode())
+    for p in sorted(cache.glob('*.pkl')):
+        if p.stem in series_ids:
+            digest.update(f'{p.name} {_digest(p)}\n'.encode())
+    return digest.hexdigest()
 
 
 def _extract_one(args):
@@ -41,8 +42,8 @@ def _extract_one(args):
             return 0
     rounds = extract_rounds(src)
     payload = pickle.dumps(rounds)
-    _replace(dst, payload)
-    _replace(manifest, (key + ' ' + hashlib.sha256(payload).hexdigest()).encode())
+    atomic_write(dst, payload)
+    atomic_write(manifest, (key + ' ' + hashlib.sha256(payload).hexdigest()).encode())
     return len(rounds)
 
 
@@ -50,6 +51,8 @@ def cmd_extract(a):
     data = Path(a.data); cache = Path(a.cache) if a.cache else _default_cache(data)
     cache.mkdir(parents=True, exist_ok=True)
     jobs = [(p, cache / (p.name.split('_')[1] + '.pkl')) for p in sorted((data / 'val').glob('events_*_grid.jsonl.zst'))]
+    if not jobs:
+        sys.exit(f'No VALORANT event feeds found under {data / "val"}')
     with Pool(a.workers) as pool:
         n = sum(pool.map(_extract_one, jobs))
     print(f'extracted {len(jobs)} series ({n} new rounds) into {cache}')
@@ -100,6 +103,8 @@ def cmd_packs(a):
     index: dict[str, Any] = json.loads(idx_path.read_text()) if idx_path.exists() else dict(kind='index', mode='grid-local', packs=[])
     index['packs'] = [p for p in index['packs'] if p.get('perspective', a.opponents_of) != a.opponents_of]
     own_series = frozenset(r['sid'] for r in rounds if set(r['sides']) & target_ids)
+    provenance = dict(dataset_sha256=dataset_digest(data, cache, labels['event']), pack_schema=1,
+                      perspective=a.opponents_of, graph_excludes_own_series=True)
     mm_cache = {}
     for tid, _n in opp.most_common(a.max_opponents):
         counts = collections.Counter(r['map'] for r in rounds if r['def_team'] == tid)
@@ -109,6 +114,7 @@ def cmd_packs(a):
             if m not in mm_cache:
                 print(f'map model {m} ...', flush=True); mm_cache[m] = pack.map_model(by_map[m], graph_exclude=own_series)
             p = pack.team_pack(tid, teams.get(tid, tid), m, by_map[m], mm_cache[m], labels)
+            p['provenance'] = provenance
             fn = f"{perspective}_{tid}_{m}.json"; pack.write_json(p, out / fn)
             index['packs'].append(dict(file=fn, team=teams.get(tid, tid), map=m, rounds=len(p['history']),
                                        perspective=a.opponents_of, latest=p['history'][-1]['date'] if p['history'] else ''))
@@ -126,9 +132,16 @@ def cmd_own(a):
     idx = json.loads((out / 'index.json').read_text())
     by_map = collections.defaultdict(list)
     for r in rounds: by_map[r['map']].append(r)
+    signature = dataset_digest(data, cache, labels['event'])
+    names = collections.Counter(entry['file'] for entry in idx['packs'])
+    for entry in idx['packs']:
+        if entry.get('perspective') == a.team and names[entry['file']] > 1:
+            sys.exit('Shared legacy pack filename. Rebuild packs for both perspectives before adding own rounds.')
     for entry in idx['packs']:
         if entry.get('perspective') != a.team: continue
         f = out / entry['file']; p = json.loads(f.read_text())
+        if p.get('provenance', {}).get('dataset_sha256', signature) != signature:
+            sys.exit('Dataset has changed. Rebuild opponent packs before adding own rounds.')
         own = pack.own_rounds(by_map[p['map']['name']], own_ids, labels)
         p['own'] = dict(team=a.team, rounds=own); pack.write_json(p, f)
         print(f"  {entry['file']}: {len(own)} own attack rounds on {p['map']['name']}")
