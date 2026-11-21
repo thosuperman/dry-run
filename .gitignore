@@ -28,3 +28,4 @@ web/playwright-report/
 .idea/**/aws.xml
 .idea/copilot*
 research-out/
+.idea/misc.xml
