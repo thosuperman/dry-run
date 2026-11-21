@@ -21,7 +21,7 @@
 | Module | Responsibility |
 |---|---|
 | `feed.py` | Streams one series and emits completed rounds. Each round records sides, agents, deduplicated snapshots of all 10 positions, cross-team damage and kill lines, casts, plant and winner. Rolled-back games are dropped. |
-| `model.py` | Reference exposure model: per-second interpolated defender positions with *observed* flags, sightline counts from fight lines (1-cell blur), exposure status (exposed / safe / unknown), and map-level and opponent-level first-contact hazards. |
+| `model.py` | Reference exposure model: per-second interpolated defender positions with *observed* flags, sightline counts from gunfire lines only (1-cell blur; ability damage can cross walls), exposure status (exposed / safe / unknown), and map-level and opponent-level first-contact hazards. |
 | `pack.py` | Map model: K chosen on a chronological calibration slice, logistic calibration (`intercept + logit(opponent hazard) + exposure`), and walkable cells. Team packs hold the latest 60 defensive rounds, plus the patch notes observed in the data. |
 | `synth.py` | Public demo packs. The map is a hand-built grid with true line of sight. Two fictional opponents with three setups each. The observation pattern mimics the real feed (bursty, about 45% observed). |
 | `cli.py` | `dryrun extract`, `dryrun packs`, `dryrun synthetic`. |

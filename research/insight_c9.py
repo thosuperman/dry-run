@@ -115,3 +115,13 @@ for (t, o, m), xs in sorted(g.items(), key=lambda kv: -len(kv[1])):
     if len(xs) < 15: continue
     f = [x for x in xs if x['flag'] is not None]; nf = [x for x in xs if x['flag'] is None]
     print(f'  {t} vs {o} on {m}: {len(xs)} rounds, flagged {len(f)} ({len(f)/len(xs):.0%}); win when flagged {sum(x["won"] for x in f)}/{len(f)}, not flagged {sum(x["won"] for x in nf)}/{len(nf)}; median flag {np.median([x["flag"] for x in f]) if f else float("nan"):.0f} s')
+
+print('\n#### POST-HOC per-team breakdown (added after the v2 rerun; exploratory, not corrected for multiple tests)')
+for team in ('Cloud9', 'Cloud9 GC'):
+    ok = [x for x in ok_backup if x['team'] == team]
+    table(f'{team}: route flagged before first contact', lambda x: x['flag'] is not None)
+    sub_t = [x for x in ok if x['sac'] is not None]
+    print(f'{team}: first fights with an estimate {len(sub_t)}; at a SURPRISE spot (< 50%) {sum(x["sac"] < 0.5 for x in sub_t)}')
+    ok = sub_t
+    table(f'{team}: first fight at an EXPECTED spot vs SURPRISE', lambda x: x['sac'] >= 0.5)
+ok = ok_backup

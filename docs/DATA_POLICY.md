@@ -14,7 +14,7 @@ Dry Run runs in two modes that never mix. This document maps each kind of artefa
 | Raw `.jsonl.zst` feeds, `meta/` CSVs | Yes (the data itself) | Never copied into the repo. Read from `STL_DATA_DIR`. |
 | Round cache (`.dryrun-cache/*.pkl`) | Yes (positions and events) | Kept outside the repo. Matched by `.gitignore`. |
 | Local packs (per-second positions of real rounds) | Yes, a "dataset derived from" the data (§1) | Gitignored. Never hosted. Never sent to anyone outside the team (§3a). |
-| Sightline graph (cell pairs seen in ≥ K fight lines) | Partly. It encodes where real fights happened | Treated as restricted. It ships only inside local packs. |
+| Sightline graph (cell pairs seen in ≥ K gunfire lines) | Partly. It encodes where real fights happened | Treated as restricted. It ships only inside local packs. |
 | Calibration weights (3 numbers per map) and K | A model fitted on the data (§3d) | Not committed. They are recomputed locally. The synthetic packs use hand-set weights instead. |
 | Benchmark tables, coverage percentages, charts | Aggregate results (§4b allows "results, statistics, charts") | May appear in docs, the Devpost text and judging material. |
 | Screenshots and video of local mode | Outputs shown to judges (§4b) | Keep real-data views brief and aggregate, and prefer the synthetic mode for anything public. Confirm with organizers before publishing real-data frames on YouTube. |

@@ -1,6 +1,6 @@
 # A data-backed insight for Cloud9: self-scouting with Dry Run
 
-Script: `research/insight_c9.py`, run on the licensed GRID data locally (run 2026-11-21). Only aggregate numbers appear here.
+Script: `research/insight_c9.py`, run on the licensed GRID data locally (model v2, run 2026-11-21). Only aggregate numbers appear here.
 
 ## Question
 
@@ -11,52 +11,61 @@ In Cloud9's real attack rounds, suppose Dry Run had been run **before each match
 - **Route:** Cloud9's real attacker positions in each attack round, causal (never interpolated into the future), up to the round's first fight.
 - **Opponent knowledge:**
   - The defending team's rounds on that map from series that started **before** the match. Latest 60; at least 15 required, otherwise abstain.
-  - The sightline graph is built from all rounds **except any Cloud9 series**.
+  - The sightline graph is learned from **gunfire only** (model v2), from all rounds **except any Cloud9 series**.
 - **Flag:** the first second at which at least 50% of fully observed historical rounds had a defender within 8 m of, or with an established sightline to, a Cloud9 player. At least 8 fully observed rounds are required, which is the product's abstention rule.
 
 ## Coverage
 
 - **Cloud9 attack rounds:** 696.
 - **Evaluated:** 388 (313 Cloud9, 75 Cloud9 GC).
-- **Abstained:** 308, because the opponent had fewer than 15 earlier defensive rounds on that map.
+- **Abstained:** 308, because the opponent had fewer than 15 earlier defensive rounds on that map. Dry Run says so instead of guessing.
 
-## Results
+## The headline from v1 did not survive
 
-**Confirmatory split (planned): route flagged at any time before the first fight.**
-- **How often:** 194 of 388 rounds were flagged. Flags came a **median 8.9 s before the real first fight** (IQR 3.1–26.0 s).
+An earlier run (model v1) learned sightlines from all damage, including abilities that travel over walls. It found that flagged routes won the opening duel more often (50% vs 38%, p = 0.018), and that surprise first fights went badly (33% opening duels won).
 
-| Outcome for Cloud9 | Flagged (194) | Not flagged (194) | Fisher p |
+After fixing the sightline bug, **that pooled result is gone.** It is reported here because dropping it quietly would be dishonest.
+
+**Planned split (pooled, both teams): route flagged at any time before the first fight.** 140 of 388 rounds were flagged, a median **8.5 s before the real first fight** (IQR 2.8–24.6 s).
+
+| Outcome for the Cloud9 team | Flagged (140) | Not flagged (248) | Fisher p |
 |---|---|---|---|
-| Round won | 58% [51–65%] | 49% [43–56%] | 0.10 |
-| Opening duel won | **50% [43–57%]** | **38% [31–45%]** | **0.018** |
-| Spike planted | 78% | 73% | 0.35 |
+| Round won | 54% [45–62%] | 54% [48–60%] | 1.00 |
+| Opening duel won | 48% [40–56%] | 41% [35–47%] | 0.20 |
+| Spike planted | 77% | 75% | 0.62 |
 
-Six tests were run in the planned splits (3 outcomes × 2 flag definitions). With a Bonferroni threshold of 0.0083, **none is significant on its own**.
+Pooled, crossing ground the opponent historically watched does not predict the outcome. The flag-by-0:15 definition gives the same picture (all p ≥ 0.44).
 
-**Post-hoc checks (added after seeing the result; exploratory):**
+## What does show up: the two Cloud9 teams behave in opposite ways
 
-| Check | Opening duel won | Round won |
+These splits were added **after** seeing the pooled result. They are exploratory: about 20 tests have now been run, and none passes a Bonferroni correction (threshold about 0.0025).
+
+| | Cloud9 (VCT), 313 rounds | Cloud9 GC, 75 rounds |
 |---|---|---|
-| Ignore flags in the first 5 s | 48% vs 40% (p = 0.15) | 58% vs 51% (p = 0.22) |
-| First fight at an **expected** spot (≥ 50% exposure at that second) vs a **surprise** spot (< 50%), n = 150 | 47% vs **33%** (p = 0.13) | 56% vs **41%** (p = 0.10) |
+| Rounds flagged | 104 (33%) | 36 (48%) |
+| Round won: flagged vs not | 59% vs 52% (p = 0.28) | **39% vs 67% (p = 0.021)** |
+| Opening duel won: flagged vs not | 50% vs 39% (p = 0.068) | 42% vs 51% (p = 0.49) |
+| First fights at a spot the history did **not** show watched | 82 of 123 (67%) | 17 of 27 (63%) |
+| Opening duel won: first fight at an expected vs a surprise spot | 56% vs **39%** (p = 0.085) | 10% vs 24% (n = 27) |
+| Round won: first fight at an expected vs a surprise spot | 59% vs 49% (p = 0.34) | **0 of 10** vs 9 of 17 (p = 0.009) |
 
-**By team:**
-- Cloud9 (VCT) won 62% of flagged rounds against 47% of unflagged rounds.
-- Cloud9 GC went the other way: 47% against 63%, from 75 rounds.
+The Cloud9 GC direction was the same in v1 (47% vs 63% round wins), so it is not an artefact of the sightline change.
 
 ## What a coach can take from this
 
-1. **Hypothesis: surprise contacts are Cloud9's weak spot.**
-   - When the first fight came from a position the opponent's history did *not* show as watched, Cloud9 won the opening duel 33% of the time and the round 41%.
-   - When the fight was where the history said a defender would be, the figures were 47% and 56%.
-   - The direction holds in every definition tried, but the evidence is suggestive, not conclusive.
-   - The rounds are listed in Dry Run's evidence view, which is where to review them in VOD.
-2. **Flags come early enough to act on.** A flagged route is flagged about 9 s before the real first fight. That is enough time in the plan to add utility or change the timing on the marked segment.
-3. **What not to conclude.**
-   - This is observational: a flagged route is not "bad". Cloud9 often *chose* to fight into known positions and did well.
-   - The Cloud9 GC sample is small and points the other way.
+1. **Cloud9 GC: test executes before running them into watched ground** (hypothesis).
+   - GC won 39% of rounds whose route crossed ground the opponent's history watched, against 67% otherwise.
+   - In 10 rounds the first fight happened exactly where the history said a defender would be. GC won none of them.
+   - Small samples and post-hoc. It is a reason to review those rounds in VOD and to compare alternative plans in Dry Run before the match, not a proven rule.
+2. **Cloud9 (VCT): the problem is the unexpected angle, not the watched one** (hypothesis).
+   - Two thirds of first fights came from spots the opponent's history did not show as watched.
+   - Cloud9 won 39% of those opening duels, against 56% when the fight was where the history expected it.
+   - Cloud9 does fine fighting into known positions. The Self-scout tab lists the surprise-contact rounds for review.
+3. **Flags come early enough to act on.** The median flag comes 8.5 s before the real first fight: enough time in a plan to add utility or change timing on the marked segment.
+4. **What not to conclude.**
+   - This is observational. A flagged route is not "bad", and an unflagged one is not "safe".
+   - Missing positions are treated as unknown, never as safe; 308 of 696 rounds could not be judged at all.
 
-## Product consequence
+## In the product
 
-- The comparison view already judges two plans on the same moments.
-- A natural next feature is a **self-scout tab**: replay Cloud9's own past executes against an upcoming opponent's history and list the surprise-contact rounds for review. It uses the same model and data.
+The **Self-scout** tab does this analysis for one opponent and map at a time, in local GRID mode. It replays our own past attack rounds against the opponent's history (excluding the same series; the sightline graph excludes our own series), shows which were expected or surprise contacts, and loads any round as an editable plan to try alternatives.

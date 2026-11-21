@@ -38,16 +38,21 @@ Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1
 Leak-free, chronological, out-of-sample. The full write-up is in [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md).
 
 - **Setup:** 435 unseen series, rolling-origin folds. Defender behaviour comes only from the opponent's *earlier* series. Attacker routes are used causally.
-- **Against the opponent's own first-contact timing:** the exposure model improves log-loss by **1.5% (95% CI 1.3–1.7%, series bootstrap)**.
-  - It beats proximity alone by 0.6% (0.4–0.7%), so the sightline graph adds information.
+- **Against the opponent's own first-contact timing:** the exposure model improves log-loss by **1.3% (95% CI 1.2–1.5%, series bootstrap)**.
+  - It beats proximity alone by 0.4% (0.3–0.5%), so the sightline graph (learned from gunfire only) adds a little information.
   - Treating unobserved defenders as safe is measurably worse.
-- **By map:** positive on all 14 map-folds.
-- **Ranking:** the riskiest 10% of seconds see first contact 1.94× as often as average, against 1.26× for the baseline.
+- **By map:** positive on 13 of 14 map-folds (the 14th is −0.0%).
+- **Ranking:** the riskiest 10% of seconds see first contact 1.88× as often as average, against 1.26× for the baseline.
 - **What it does not claim:** round wins, how defenders would react to a route they never faced, or exact contact times. Those are not supported by observational data.
 
 ## A data-backed insight for Cloud9 (exploratory)
 
-The analysis replays Cloud9's real attack rounds against each opponent's *earlier* defensive rounds (388 rounds, no hindsight). When the first fight came from a spot the opponent's history did **not** show as watched, Cloud9 won the opening duel **33%** of the time and the round **41%**. When it came from an expected spot, they won the opening duel 47% of the time and the round 56%. Flags arrive a median 8.9 s before the real first fight. The direction is consistent, but no test survives multiple-comparison correction. Treat it as a hypothesis to review in VOD, which Dry Run's evidence view supports. See [docs/INSIGHT_C9.md](docs/INSIGHT_C9.md).
+The analysis replays Cloud9's real attack rounds against each opponent's *earlier* defensive rounds (388 rounds, no hindsight). An earlier pooled result did not survive a fix to how sightlines are learned, and the write-up says so. What remains is team-specific and exploratory:
+
+- **Cloud9 GC** won **39%** of rounds whose route crossed ground the opponent's history watched, against **67%** otherwise (p = 0.021, uncorrected). In the 10 rounds where the first fight came exactly where the history expected a defender, GC won none.
+- **Cloud9 (VCT)** is the opposite: two thirds of its first fights came from spots the history did *not* show as watched, and it won only **39%** of those opening duels, against 56% at expected spots.
+
+Flags arrive a median 8.5 s before the real first fight. No test survives multiple-comparison correction, so treat these as hypotheses to review in VOD; the Self-scout tab lists the rounds. See [docs/INSIGHT_C9.md](docs/INSIGHT_C9.md).
 
 ## Run it
 

@@ -1,12 +1,25 @@
 # Progress
 
+## 2026-11-21 (day 2, evening): model v2 and honest re-run
+
+**Changed**
+
+- **Sightlines from gunfire only (model v2).** Ability damage crosses walls and created false sightlines (self-scout flagged routes at 0:00). Fixed in `engine/dryrun/feed.py` (damage source) and `model.py` (`is_gunfire`).
+- **Benchmark re-run on v2** (`../gate/out/bench_v2.txt`, `analyze_v2.txt`): slightly weaker than v1 and reported as such in `VALIDATION_REPORT.md` (v1 → v2 table): M vs B1 +1.3% (CI 1.2–1.5%), vs B2 +0.4%, lift 1.88×, 13 of 14 map-folds positive.
+- **Cloud9 insight re-run** (`../gate/out/insight_c9_v2.txt`, per-team breakdown in `insight_c9_v2b.txt`): the pooled v1 effect (opening duels p = 0.018) **did not survive** and is now documented as retracted. What remains is team-specific and exploratory (Cloud9 GC: 39% vs 67% round wins when the route crossed watched ground; Cloud9 VCT: 39% opening duels at surprise spots). README, DEVPOST and VIDEO updated.
+- **Self-scout leak fixed.** Local packs learned the sightline graph from all series, including our own, so a replayed round was partly judged with its own gunfire. `dryrun packs` now excludes the perspective team's series from the graph (`map_model(graph_exclude=...)`), matching the insight script. Packs rebuilt with `../gate/out/rebuild_packs.sh`.
+
+**Resume here next session**
+
+- Verify the early-flag count on the rebuilt packs (script: count of self-scout flags at ≤ 0:02 per pack).
+- IntelliJ IDEA: the owner opened IDEA but the project was not opened yet (no `.idea/`). Follow `docs/INTELLIJ.md` §2–4.
+
 ## 2026-11-21 (day 2): submission-ready build, pending owner actions
 
 **Done and tested**
 
 - **Validation** (`VALIDATION_REPORT.md`): chronological out-of-sample benchmark on 435 unseen series.
-  - +1.5% log-loss over the opponent's own timing (CI 1.3–1.7%).
-  - +0.6% over proximity only.
+  - v1: +1.5% log-loss over the opponent's own timing (CI 1.3–1.7%), +0.6% over proximity only (superseded by v2 above).
   - "Missing counted as safe" is measurably worse.
   - The earlier "4–6 s" figure is documented as a detection check, not a forecast.
 - **Workspace:**
@@ -70,10 +83,10 @@
 | Technological implementation | 7/10 | Two-language model with a parity test; chronological validation; e2e suite; build-time data guard | **No JetBrains usage recorded yet.** This is a Stage-1 pass/fail risk. The owner must add real IDE / Junie / Air work. |
 | Design | 7/10 | A coherent dark tactical workspace; every control works; empty, loading and error states; mobile layout tested | The data-derived floor plan is blocky; there are no callout names; label overlap on busy maps |
 | Potential impact | 6/10 | Answers a real coach question with auditable evidence; plan A/B comparison | **Category 1 requires "at least one useful, data-backed tactical insight for Cloud9".** The demo shows synthetic data; a real C9 insight is not yet written up |
-| Quality of idea | 8/10 | No current-cycle entry tests a drawn plan; sports-analytics lineage (sketch-a-play) | The modest +1.5% may read as weak unless the evidence-first framing is clear |
+| Quality of idea | 8/10 | No current-cycle entry tests a drawn plan; sports-analytics lineage (sketch-a-play) | The modest +1.3% may read as weak unless the evidence-first framing is clear |
 | Presentation | 6/10 | README, screenshots, storyboard ready | Video not recorded; live demo not deployed |
 
 **Critical before submission:**
 1. Real JetBrains usage and evidence (owner).
-2. DONE (exploratory): docs/INSIGHT_C9.md. Could be strengthened with a self-scout tab in the UI.
+2. DONE (exploratory, re-run on v2): docs/INSIGHT_C9.md and the Self-scout tab. The pooled v1 effect was retracted; the remaining team-specific findings are weaker evidence.
 3. Deploy the synthetic demo; record the video.

@@ -29,7 +29,7 @@
 | 6 | 1:40–1:58 | Click New, draw a two-player plan, drag a waypoint, double-click to hold | "Draw your own: up to five players, pace, holds, undo. It all recomputes instantly in the browser." | *Draw · drag · hold · undo* |
 | 7 | 1:58–2:15 | Read panel: grey seconds, missing-data note, patch freshness card | "When the data is silent, Dry Run says so. Unobserved defenders never count as safe. Evidence from before a game-changing patch is flagged." | *No evidence → no number* |
 | 8 | 2:15–2:25 | (Optional, organizer approval) Local GRID pack: a C9 opponent on Split | "With the official GRID data it runs locally on real Cloud9 opponents." | *Local GRID mode* |
-| 9 | 2:25–2:40 | VALIDATION table: +1.5% (1.3–1.7%), 435 unseen series, all 14 map-folds positive | "We tested it out of sample on 435 unseen series. It beats the opponent's own timing on every map, by a small, honest margin." | *Out of sample · no look-ahead* |
+| 9 | 2:25–2:40 | VALIDATION table: +1.3% (1.2–1.5%), 435 unseen series, 13 of 14 map-folds positive | "We tested it out of sample on 435 unseen series. It beats the opponent's own timing on almost every map, by a small, honest margin." | *Out of sample · no look-ahead* |
 | 10 | 2:40–2:50 | JetBrains IDE with the repo, tests passing *(real footage only)* | *(Owner: describe the JetBrains tools actually used, matching docs/JETBRAINS.md.)* | *Built with JetBrains* |
 
 **Cuts:** hard cuts between scenes, with 6-frame cross-fades only between scenes 1→2 and 9→10. Zoom into the side panel for scenes 3–5 (1.3× digital zoom).

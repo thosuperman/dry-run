@@ -76,19 +76,22 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
   - We rebuilt the evaluation without look-ahead and report the smaller, honest number.
 - **No map geometry.** Sightlines had to be learned from where fights actually happened.
   - With too low a threshold the model fired at round start. The threshold is now tuned on held-out data.
+  - Ability damage (mollies, darts) travels over walls, so it created sightlines that do not exist. Sightlines are now learned from gunfire only, and in self-scout the graph excludes our own series so a round is never judged with its own fights.
 
 ## A data-backed insight for Cloud9
 
 The analysis replays Cloud9's real attack rounds against each opponent's earlier defensive rounds, with no hindsight (388 rounds).
-- **Surprise contacts:** when the first fight came from a position the opponent's history did not show as watched, Cloud9 won the opening duel 33% of the time and the round 41%.
-- **Expected contacts:** 47% and 56%.
-- **Lead time:** flags came a median 8.9 s before the real fight, enough time to change the plan.
-- **Strength of evidence:** suggestive, not conclusive. We report it with the multiple-comparison caveat, and the rounds are one click away for VOD review.
+- **A result we had to retract:** our first run found that surprise contacts cost Cloud9 opening duels across both teams. After we fixed a sightline bug (ability damage over walls was being counted as line of sight), the pooled effect disappeared. We report that openly.
+- **Cloud9 GC:** routes through ground the opponent historically watched won 39% of rounds, against 67% otherwise (p = 0.021, uncorrected). When the first fight came exactly where the history expected a defender, GC won 0 of 10.
+- **Cloud9 (VCT):** two thirds of first fights came from spots the history did not show as watched, and Cloud9 won only 39% of those opening duels (56% at expected spots).
+- **Lead time:** flags came a median 8.5 s before the real fight, enough time to change the plan.
+- **Strength of evidence:** exploratory; nothing survives multiple-comparison correction. The rounds are one click away in the Self-scout tab for VOD review.
 
 ## Accomplishments we're proud of
 
-- A consistent out-of-sample improvement on every map: +1.5% log-loss (CI 1.3–1.7%) over the opponent's own timing, and +0.6% over proximity alone.
-- The riskiest 10% of seconds see first contact 1.94× as often as average.
+- A consistent out-of-sample improvement on 13 of 14 map-folds: +1.3% log-loss (CI 1.2–1.5%) over the opponent's own timing, and +0.4% over proximity alone.
+- The riskiest 10% of seconds see first contact 1.88× as often as average.
+- When fixing a real bug made our numbers slightly worse, we shipped the fix and published both.
 - Every number in the UI is traceable to specific rounds.
 - An end-to-end test suite runs in a real browser, plus a build that cannot ship restricted data.
 

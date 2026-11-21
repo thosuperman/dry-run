@@ -22,7 +22,7 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 | 7 | Demo video under 3 minutes, public on YouTube, project working on its target device, no unlicensed music or third-party trademarks | `docs/submission/VIDEO.md` (storyboard, script, captions, recording steps) | 🟡 record and upload |
 | 8 | Choose one category | Category 1 (VALORANT / Game Changers) | 🟡 select on Devpost |
 | 9 | English | All documents in English | ✅ |
-| 10 | Cat 1: at least one useful, data-backed tactical insight for Cloud9 with supporting evidence | `docs/INSIGHT_C9.md` (self-scout; exploratory, with caveats); Self-scout tab | ✅ (re-confirm numbers after the gunfire-only rebuild) |
+| 10 | Cat 1: at least one useful, data-backed tactical insight for Cloud9 with supporting evidence | `docs/INSIGHT_C9.md` (self-scout; exploratory, with caveats); Self-scout tab | ✅ re-run on model v2: pooled v1 effect retracted; team-specific findings remain (exploratory) |
 | 11 | Cat 1: insights derivable visually, not in a chatbot format | Map ribbon, timeline, evidence replay, comparison | ✅ |
 | 12 | Riot / third-party IP: no unlicensed trademarks or assets | No game art (floor plans come from data); VALORANT named only descriptively; not-endorsed notice in README | ✅ |
 | 13 | GRID data licence: no redistribution, no data in repo, AI-tool opt-outs | `docs/DATA_POLICY.md`, pre-commit hook, CI guard, build-time pack guard, e2e check of `dist/` | ✅ technical · 🟡 owner confirms AI-tool training opt-outs are on |
@@ -38,7 +38,7 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 | End-to-end in Chromium (desktop + mobile, self-scout, comparison, filters, build guard) | `cd web && npx playwright test` | ✅ 10 passed |
 | Typecheck | `cd web && npx tsc --noEmit` | ✅ |
 | Production build contains no restricted data | Build plugin + e2e test | ✅ |
-| Out-of-sample validation reproducible | `research/bench.py` + `analyze.py` | ✅ v1 reproduced exactly · 🟡 gunfire-only rerun in progress |
+| Out-of-sample validation reproducible | `research/bench.py` + `analyze.py` | ✅ v2 (gunfire-only) re-run; v1 → v2 comparison in the report |
 | CI | `.github/workflows/ci.yml` | 🟡 runs once the repo is on GitHub |
 
 ## Owner-only actions (in order)
