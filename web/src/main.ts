@@ -1,3 +1,4 @@
+import { mainArea } from './area';
 import { Camera } from './camera';
 import { CELL, R_NEAR, cellId, pairKey, cellXY, DEFAULT_ABSTAIN, evaluate, exposureBounds, evidence, HistRound, Pack, SecondResult } from './model';
 import { arrival, clonePlan, History, loadPlans, newPlan, newRoute, PACES, Plan, routeEnd, savePlans, timed } from './plan';
@@ -25,7 +26,7 @@ const S = {
   plans: [] as Plan[], planId: '', cmpId: '', active: 0, sel: null as { r: number; i: number } | null,
   t: 0, focus: -1, panel: 'read', evTab: 'supports' as Ev['kind'], playing: false,
   A: null as Eval | null, B: null as Eval | null, cmp: null as Comparison | null,
-  bounds: { minx: 0, miny: 0, maxx: 1, maxy: 1 },
+  bounds: { minx: 0, miny: 0, maxx: 1, maxy: 1 }, cells: [] as [number, number][], spawns: [] as { label: string; at: [number, number] }[],
   floor: null as { image: HTMLCanvasElement; x: number; y: number } | null,
   own: null as OwnResult[] | null, ownSel: -1,
   hist: new History<Plan[]>(), drag: null as null | { r: number; i: number; moved: boolean; recorded: boolean },
@@ -72,17 +73,25 @@ async function loadPack(path: string) {
   overlay('Loading opponent rounds…');
   try {
     const pack = await readPackFile(path) as Pack;
-    if (pack.kind !== 'pack' || !Array.isArray(pack.history) || !pack.map?.walk) throw new Error('not a Dry Run pack');
+    if (pack.kind !== 'pack' || !Array.isArray(pack.history) || !pack.map?.walk?.length) throw new Error('not a Dry Run pack');
     S.pack = pack; S.packPath = path; S.vis = new Set(pack.vis.pairs); S.focus = -1; S.t = 0; S.sel = null; S.active = 0;
     history.replaceState(null, '', `#${encodeURIComponent(path)}`);
   } catch (e) { overlay(`Could not load this pack (${esc(String((e as Error).message))}).`); return; }
   const p = S.pack!;
-  // robust bounds: a few stray cells (spurious positions outside the map) must not shrink the real map
-  const xs = p.map.walk.map(id => cellXY(id)[0]).sort((a, b) => a - b), ys = p.map.walk.map(id => cellXY(id)[1]).sort((a, b) => a - b);
-  const q = (v: number[], f: number) => v[Math.min(v.length - 1, Math.max(0, Math.round(f * (v.length - 1))))];
-  const minx = q(xs, 0.005), maxx = q(xs, 0.995), miny = q(ys, 0.005), maxy = q(ys, 0.995);
-  const pad = 6 * CELL; S.bounds = { minx: minx - pad, miny: miny - pad, maxx: maxx + pad, maxy: maxy + pad }; S.floor = null;
-  camera.reset(); cursor = null;
+  // Real feeds contain clusters of off-map positions (e.g. 70 cells far outside Lotus). Frame and draw only the
+  // main walkable area: its largest connected region plus any region that lies within reach of it.
+  S.cells = mainArea(p.map.walk);
+  const xs = S.cells.map(c => c[0]), ys = S.cells.map(c => c[1]);
+  const pad = 6 * CELL;
+  S.bounds = { minx: Math.min(...xs) - pad, miny: Math.min(...ys) - pad, maxx: Math.max(...xs) + pad, maxy: Math.max(...ys) + pad }; S.floor = null;
+  camera.reset(); cursor = null; $('focus').textContent = '';
+  // Orientation from recorded data only: attackers are held in spawn until 0:00, so our own recorded rounds show
+  // where an attack starts. (Defenders set up during the buy phase, so their 0:00 positions are not a spawn.)
+  const atkAt0 = (p.own?.rounds ?? []).flatMap(o => (o.x[0] ?? []).flatMap((x, k) => x > -1e8 ? [[x, o.y[0][k]] as [number, number]] : []));
+  const bins = new Map<string, [number, number][]>();
+  for (const q of atkAt0) { const key = `${Math.round(q[0] / 1000)},${Math.round(q[1] / 1000)}`; bins.set(key, [...(bins.get(key) ?? []), q]); }
+  const top = [...bins.values()].sort((a, b) => b.length - a.length)[0];
+  S.spawns = top && atkAt0.length >= 10 ? [{ label: 'ATTACK START', at: [top.reduce((s, q) => s + q[0], 0) / top.length, top.reduce((s, q) => s + q[1], 0) / top.length] }] : [];
   $('mapName').textContent = p.map.name;
   scrub.max = String(p.seconds - 1);
   const chip = $('mode'); chip.textContent = p.mode === 'synthetic' ? 'SYNTHETIC DEMO DATA' : 'LOCAL GRID DATA · RESTRICTED';
@@ -219,7 +228,7 @@ function view() {
 }
 
 function makeFloor() {
-  const cells = S.pack!.map.walk.map(id => cellXY(id));
+  const cells = S.cells;
   const xs = cells.map(([x]) => x), ys = cells.map(([, y]) => y);
   const x = Math.min(...xs) - CELL / 2, y = Math.max(...ys) + CELL / 2;
   const scale = 6;
@@ -265,6 +274,15 @@ function draw() {
     g.textAlign = 'center';
     for (const [label, x, y] of [['A SITE', 14, 53], ['MID', 42, 58], ['B SITE', 69, 53]] as const) {
       g.fillText(label, ...v.toPx(x * CELL, y * CELL));
+    }
+    g.textAlign = 'start';
+  }
+  if (v.w >= 420) {
+    g.font = '600 9px ui-monospace, monospace'; g.textAlign = 'center';
+    for (const { label, at } of S.spawns) {
+      const [x, y] = v.toPx(...at), w = g.measureText(label).width + 10;
+      g.fillStyle = 'rgba(8,16,26,.82)'; g.fillRect(x - w / 2, y - 22, w, 14);
+      g.fillStyle = '#f0abfc'; g.fillText(label, x, y - 12);
     }
     g.textAlign = 'start';
   }
@@ -582,7 +600,10 @@ function renderEvidence() {
     const line = e.kind === 'supports' ? `Seen at ${fmt(e.first!.s)} by ${esc(d?.agent || 'a defender')} <span class="muted">(${esc(d?.role ?? '')})</span>`
       : e.kind === 'contradicts' ? `Stayed clear — every defender observed for ${e.safeSec} s` : `${e.unknownSec} s with a defender unobserved`;
     li.innerHTML = `<div class="t">${line}</div><div class="m">vs ${esc(h.vs)} · ${esc(h.event)} · ${h.date} · patch ${esc(h.patch || '?')} · ${h.won ? 'they won' : 'they lost'}${h.setup ? ` · ${esc(h.setup)}` : ''}${stale.has(e.index) ? ' · <span class="stale">pre-' + esc(pn!.patch) + '</span>' : ''}</div>`;
-    if (e.index === S.focus) li.classList.add('on');
+    if (e.index === S.focus) { li.classList.add('on'); requestAnimationFrame(() => {
+      const top = li.offsetTop - ol.offsetTop;
+      if (top < ol.scrollTop || top + li.offsetHeight > ol.scrollTop + ol.clientHeight) ol.scrollTop = top - 8;
+    }); }
     li.tabIndex = 0;
     li.onclick = () => focusRound(e.index, e.first?.s);
     li.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); li.click(); $('evidence').querySelector<HTMLElement>('li.on')?.focus(); } };
@@ -660,7 +681,7 @@ function renderSelf() {
     <table class="cmp"><tr><th>First real fight came from…</th><th>Rounds</th><th>Opening duel won</th><th>Round won</th></tr>
       <tr><th>a spot their history shows as watched</th><td>${exp.length}</td><td>${rate(exp, r => r.round.opening)}</td><td>${rate(exp, r => r.round.won)}</td></tr>
       <tr><th>a spot their history does not show</th><td>${sur.length}</td><td>${rate(sur, r => r.round.opening)}</td><td>${rate(sur, r => r.round.won)}</td></tr></table>
-    <p class="small muted">Descriptive counts from a small sample, not a test. ${p.mode === 'synthetic' ? 'Synthetic data: this illustrates the workflow only.' : 'Across all of Cloud9\'s evaluated attack rounds this pattern was suggestive but not significant (docs/INSIGHT_C9.md).'} Use it to pick rounds for VOD review.</p>
+    <p class="small muted">Descriptive counts from a small sample, not a test. ${p.mode === 'synthetic' ? 'Synthetic data: this illustrates the workflow only.' : 'In the offline Cloud9 analysis the expected-versus-surprise split was not significant, and its direction reversed under a time-ordered check (docs/INSIGHT_C9.md).'} Use it to pick rounds for VOD review.</p>
     <div class="sub-h">Your rounds (earliest flag first) · click to show · load to edit</div><ol class="evidence" id="ownList"></ol>`;
   const ol = $('ownList');
   const order = R.map((r, i) => ({ r, i })).sort((a, b) => (a.r.flag ?? 999) - (b.r.flag ?? 999));
@@ -902,7 +923,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === '?') helpDlg.hidden = !helpDlg.hidden;
   else if (e.key === 'Escape') { helpDlg.hidden = true; S.sel = null; if (S.focus >= 0) focusRound(S.focus); else draw(); }
 });
-window.addEventListener('resize', () => { S.floor = null; draw(); if (S.panel === 'read') renderRead(); if (S.panel === 'compare') renderCompare(); });
+window.addEventListener('resize', () => { S.floor = null; draw(); if (!S.pack) return; if (S.panel === 'read') renderRead(); if (S.panel === 'compare') renderCompare(); });
 window.addEventListener('error', ev => toast(`Something went wrong: ${ev.message}`));
 window.addEventListener('hashchange', () => {
   const sel = $<HTMLSelectElement>('pack');

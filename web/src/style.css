@@ -216,3 +216,7 @@ table.cmp th, table.cmp td { background: #0d1d2d; }
   .panel:not([hidden]) { animation: panel-in .15s ease-out; }
   @keyframes panel-in { from { opacity: .72; transform: translateY(3px); } }
 }
+/* review fixes: numeric headers never split mid-word; map names read as titles */
+#panel-self table.cmp tr:first-child th:not(:first-child) { white-space: nowrap; }
+table.cmp th, table.cmp td { overflow-wrap: normal; word-break: normal; }
+.stage-head h1 { text-transform: capitalize; }

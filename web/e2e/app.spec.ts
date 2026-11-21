@@ -11,6 +11,11 @@ async function clickMap(page: Page, fx: number, fy: number) {
   const b = await mapBox(page); await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
 }
 
+// Any uncaught exception in the page fails the test that triggered it.
+let pageErrors: string[] = [];
+test.beforeEach(({ page }) => { pageErrors = []; page.on('pageerror', error => pageErrors.push(error.message)); });
+test.afterEach(() => { expect(pageErrors).toEqual([]); });
+
 test('public demo opens on a prepared plan with real numbers and a synthetic-data label', async ({ page }) => {
   await open(page);
   await expect(page.locator('#mode')).toHaveText('SYNTHETIC DEMO DATA');
@@ -171,6 +176,7 @@ test('guided demo runs the model, opens exact evidence and compares the alternat
   await guide.getByRole('button', { name: 'Inspect evidence' }).click();
   await expect(page.locator('#roundDetail')).toBeVisible();
   await expect(page.locator('#mapContext')).toHaveText('Selected round replay');
+  await expect(page.locator('#evidence li.on')).toBeInViewport();
   await guide.getByRole('button', { name: 'Compare openings' }).click();
   await expect(page.locator('#panel-compare table')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Compare' })).toHaveAttribute('aria-selected', 'true');
@@ -228,3 +234,35 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 80
     if (viewport.width === 1920) expect(chart!.y + chart!.height).toBeLessThan(viewport.height);
   });
 }
+
+test('resizing while a pack is still loading does not throw', async ({ page }) => {
+  await page.route('**/packs/synthetic/synthetic_0.json', async route => { await new Promise(r => setTimeout(r, 400)); await route.continue(); });
+  await page.goto(DEMO);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(page.locator('#panel-read')).toContainText('rounds in view');
+});
+
+test('switching opponent clears a round replay from the previous pack', async ({ page }) => {
+  await open(page);
+  await page.getByRole('tab', { name: /Evidence/ }).click();
+  await page.locator('#evidence li').first().click();
+  await expect(page.locator('#focus')).toContainText('Replaying one round');
+  await page.locator('#pack').selectOption('synthetic/synthetic_1.json');
+  await expect(page.locator('#panel-read')).toContainText('Team Cirrus');
+  await expect(page.locator('#focus')).toHaveText('');
+});
+
+test('a distant cluster of off-map positions does not shrink the map', async ({ page }) => {
+  await open(page);
+  const plain = await page.evaluate(() => (document.getElementById('map') as HTMLCanvasElement).toDataURL());
+  await page.route('**/packs/synthetic/synthetic_0.json', async route => {
+    const pack = await (await route.fetch()).json();
+    const OFFSET = 2048, STRIDE = 4096;
+    for (let i = 0; i < 36; i++) pack.map.walk.push((-300 + (i % 6) + OFFSET) * STRIDE + (i / 6 | 0) + OFFSET);
+    await route.fulfill({ json: pack });
+  });
+  await page.reload();
+  await expect(page.locator('#panel-read')).toContainText('rounds in view');
+  const withStray = await page.evaluate(() => (document.getElementById('map') as HTMLCanvasElement).toDataURL());
+  expect(withStray).toBe(plain);
+});
