@@ -53,12 +53,14 @@ def fit_logistic(X, y, l2=1e-3, iters=50):
     return w
 
 
-def map_model(rounds: list[dict], ks=(10, 20, 30)) -> dict:
-    """Map-level artefacts: sightline graph at the K chosen on a chronological calibration slice, h0, calibration."""
+def map_model(rounds: list[dict], ks=(10, 20, 30), graph_exclude: frozenset = frozenset()) -> dict:
+    """Map-level artefacts: sightline graph at the K chosen on a chronological calibration slice, h0, calibration.
+    Series in graph_exclude (the perspective team's own series) do not contribute sightlines, so replaying one of
+    our own rounds in self-scout is never judged with sightlines learned from that same round's gunfire."""
     rounds = sorted(rounds, key=lambda r: r['date'])
     split = int(len(rounds) * 0.7)
     fit, cal = rounds[:split], rounds[split:]
-    cnt = model.sightline_counts(fit)
+    cnt = model.sightline_counts([r for r in fit if r['sid'] not in graph_exclude])
     h0 = model.baseline_hazard(fit)
     hist_by = collections.defaultdict(list)
     for r in rounds:

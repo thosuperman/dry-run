@@ -73,6 +73,7 @@ def cmd_packs(a):
     idx_path = out / 'index.json'
     index = json.loads(idx_path.read_text()) if idx_path.exists() else dict(kind='index', mode='grid-local', packs=[])
     index['packs'] = [p for p in index['packs'] if p.get('perspective', a.opponents_of) != a.opponents_of]
+    own_series = frozenset(r['sid'] for r in rounds if set(r['sides']) & target_ids)
     mm_cache = {}
     for tid, _n in opp.most_common(a.max_opponents):
         counts = collections.Counter(r['map'] for r in rounds if r['def_team'] == tid)
@@ -80,7 +81,7 @@ def cmd_packs(a):
             if c < pack.NMIN:
                 continue
             if m not in mm_cache:
-                print(f'map model {m} ...', flush=True); mm_cache[m] = pack.map_model(by_map[m])
+                print(f'map model {m} ...', flush=True); mm_cache[m] = pack.map_model(by_map[m], graph_exclude=own_series)
             p = pack.team_pack(tid, teams.get(tid, tid), m, by_map[m], mm_cache[m], labels)
             fn = f"{tid}_{m}.json"; pack.write_json(p, out / fn)
             index['packs'].append(dict(file=fn, team=teams.get(tid, tid), map=m, rounds=len(p['history']),

@@ -2,7 +2,7 @@
 
 Exposure of a route point p at second s against one historical opponent round h:
   exposed  - an observed, alive defender of h is within R_NEAR of p, or stands in a cell with an
-             established sightline (seen >= K times in fight lines) to p's cell
+             established sightline (seen >= K times in gunfire lines) to p's cell
   unknown  - not exposed, but at least one defender of h has no observation near s
              (missing is never treated as safe)
   safe     - not exposed and every defender of h is observed
