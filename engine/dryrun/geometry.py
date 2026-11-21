@@ -24,3 +24,6 @@ def pair_key(a, b):
 
 
 NEIGHBOURS = [dx * STRIDE + dy for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+# Gunfire in the first seconds after the barriers drop is spawn-to-spawn wallbang spray (mostly Odin, ~40 m,
+# damage only). It is real fire but not a line of sight, so it is left out of the sightline graph.
+SPAWN_GUARD = 2.0

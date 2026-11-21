@@ -61,3 +61,13 @@ def test_sightline_counts_symmetric():
     r = make_round([(0, five(0, 0))], contacts=[(5, 'dam', 'a1', 'd1', 0, 0, 3000, 0), (6, 'dam', 'd1', 'a1', 3000, 0, 0, 0)])
     cnt = model.sightline_counts([r])
     assert cnt[int(pair_key(cell_id(0, 0), cell_id(3000, 0)))] >= 2
+
+
+def test_sightlines_ignore_ability_damage_and_spawn_wallbangs():
+    line = (0, 0, 9000, 9000)
+    r = dict(contacts=[(30.0, 'dam', 'a', 'd', *line, 'vandal'),     # counts
+                       (30.0, 'dam', 'a', 'd', *line, 'Fault Line'), # ability: over walls, skipped
+                       (0.4, 'dam', 'a', 'd', *line, 'odin')])       # spawn wallbang, skipped
+    cnt = model.sightline_counts([r])
+    key = int(pair_key(int(cell_id(0, 0)), int(cell_id(9000, 9000))))
+    assert cnt[key] == 2   # the single vandal line, counted once per blur direction at the centre cell

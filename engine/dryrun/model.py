@@ -11,7 +11,7 @@ A round h is only used before its own first contact (pre-contact setup behaviour
 from __future__ import annotations
 import collections
 import numpy as np
-from .geometry import CELL, SECONDS, R_NEAR, GAP, cell_id, pair_key, NEIGHBOURS
+from .geometry import CELL, SECONDS, R_NEAR, GAP, SPAWN_GUARD, cell_id, pair_key, NEIGHBOURS
 
 
 def round_tracks(r: dict):
@@ -60,11 +60,12 @@ def is_gunfire(c) -> bool:
 
 
 def sightline_counts(rounds: list[dict]) -> collections.Counter:
-    """Count gunfire lines (attacker cell <-> victim cell) with a one-cell blur on each end."""
+    """Count gunfire lines (attacker cell <-> victim cell) with a one-cell blur on each end. Lines in the first
+    SPAWN_GUARD seconds are spawn wallbangs, not sightlines, and are skipped."""
     cnt = collections.Counter()
     for r in rounds:
         for c in r['contacts']:
-            if not is_gunfire(c):
+            if not is_gunfire(c) or c[0] < SPAWN_GUARD:
                 continue
             a = int(cell_id(c[4], c[5])); b = int(cell_id(c[6], c[7]))
             for d in NEIGHBOURS:

@@ -91,6 +91,8 @@ def build_vis(train_rounds, K):
         for c in r['contacts']:
             if len(c) >= 9 and c[8] and c[8] not in GUNS:   # ability damage can travel over walls: not a sightline
                 continue
+            if c[0] < 2.0:   # spawn wallbangs right after the barriers drop: real fire, not a sightline
+                continue
             a = cellid(np.array([c[4]]), np.array([c[5]]))[0]; b = cellid(np.array([c[6]]), np.array([c[7]]))[0]
             for d in (-4097, -4096, -4095, -1, 0, 1, 4095, 4096, 4097):
                 cnt[pairkey(np.int64(a + d), np.int64(b))] += 1; cnt[pairkey(np.int64(a), np.int64(b + d))] += 1
