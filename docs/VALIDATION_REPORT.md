@@ -1,8 +1,8 @@
-# Validation (run 2026-11-21, model v2)
+# Validation (run 2026-11-21, model v3)
 
 Scripts: `gate/bench.py` and `gate/analyze.py` in the research folder (copies in `research/`), run on the licensed GRID data locally. Only aggregate numbers appear here.
 
-**Model v2 (shipped)** learns sightlines from **gunfire only**. v1 also counted ability damage, which can travel over walls; that produced false sightlines, visible as routes flagged at 0:00 in self-scout. v2 is slightly *weaker* on the benchmark. Both are reported below (see *v1 → v2*).
+**Model v3 (shipped)** learns sightlines from **gunfire only** (v2) and ignores gunfire in the first 2 s of a round (v3), which is spawn-to-spawn wallbang spray. v1 also counted ability damage, which can travel over walls. Both fixes came from routes being flagged at 0:00 in self-scout. v2 is slightly *weaker* than v1 on the benchmark; v3 changes no headline number from v2. All three are reported below.
 
 ## What is being tested
 
@@ -45,19 +45,19 @@ Log-loss skill is the improvement in log-loss relative to the comparison model.
 - **Ranking (top 10% riskiest seconds):** the contact rate is 1.88× the base rate for M, against 1.26× for B1.
 - **By map:** M's point estimate beats B1 on 13 of 14 map-folds (F2 corrode: −0.0%). The CI excludes zero on 10 of 14; F1 haven and sunset and F2 corrode and fracture touch or cross zero.
 - **Calibration (deciles of M's predicted hazard):**
-  - Predicted and observed agree within 0.002–0.010 for deciles 2–10.
+  - Predicted and observed agree within 0.002–0.009 for deciles 2–10.
   - The lowest decile is over-predicted: 0.013 predicted against 0.006 observed.
 - **By round phase:** skill is +1.3% at 0–10 s, +2.0% at 10–20 s and +1.4% at 20–40 s, but **−0.4% at 40–90 s**, where M under-predicts (0.070 against 0.084).
 
-### v1 → v2 (all fight lines → gunfire only)
+### v1 → v2 → v3
 
-| Comparison (all folds) | v1: all fight lines | v2: gunfire only (shipped) |
-|---|---|---|
-| M vs B1 | +1.5% (1.3 – 1.7%) | +1.3% (1.2 – 1.5%) |
-| M vs B2 | +0.6% (0.4 – 0.7%) | +0.4% (0.3 – 0.5%) |
-| M vs M_naive | +0.6% (0.5 – 0.7%) | +0.5% (0.4 – 0.6%) |
-| Top-10% lift | 1.94× | 1.88× |
-| Map-folds with positive point estimate | 14 / 14 | 13 / 14 |
+| Comparison (all folds) | v1: all fight lines | v2: gunfire only | v3: + no spawn wallbangs (shipped) |
+|---|---|---|---|
+| M vs B1 | +1.5% (1.3 – 1.7%) | +1.3% (1.2 – 1.5%) | +1.3% (1.2 – 1.5%) |
+| M vs B2 | +0.6% (0.4 – 0.7%) | +0.4% (0.3 – 0.5%) | +0.4% (0.3 – 0.5%) |
+| M vs M_naive | +0.6% (0.5 – 0.7%) | +0.5% (0.4 – 0.6%) | +0.5% (0.4 – 0.6%) |
+| Top-10% lift | 1.94× | 1.88× | 1.88× |
+| Map-folds with positive point estimate | 14 / 14 | 13 / 14 | 13 / 14 |
 
 Ability-damage lines carry some predictive signal (utility is thrown where fights happen), but they are not lines of sight, and the product shows them as sightlines. v2 is shipped because its explanation is true; the small loss in skill is the price of that.
 
@@ -74,13 +74,13 @@ That figure used both teams' real positions from the **same** round. It measures
   - It barely varies by map (42–50%), role (46–47%), data source (47–48%) or series (38–50%).
 - **Missing data is concentrated in quiet holds and is not random.** Dry Run therefore treats unobserved defenders as *unknown*, never as safe.
 - **Round-level abstention:** 22–56% of evaluation rounds per map had fewer than 15 earlier rounds for that opponent, so no estimate is made for them.
-- **Per-second abstention rule (chosen from the benchmark; v2 numbers):**
+- **Per-second abstention rule (chosen from the benchmark; v3 numbers):**
 
 | Rule | Seconds withheld | Skill on answered | Skill on withheld |
 |---|---|---|---|
-| fewer than 5 fully observed rounds | 25.9% | +1.8% | +0.4% |
+| fewer than 5 fully observed rounds | 25.9% | +1.7% | +0.5% |
 | **fewer than 8 (shipped)** | **39.2%** | **+1.6%** | +1.0% |
-| fewer than 10 | 46.2% | +1.6% | +1.1% |
+| fewer than 10 | 46.2% | +1.6% | +1.2% |
 | fewer than 10, or ≥ 50% of rounds unobserved (first rule) | 63.7% | +1.4% | +1.3% |
 
   The shipped rule answers far more seconds than v1 without losing skill on what it answers. A threshold of 5 would answer more again, but with five rounds the 95% interval is roughly ±35 points, too wide to act on. A high unobserved share is shown as a warning, never as evidence of safety.
@@ -111,3 +111,6 @@ The model provides a small but reproducible, out-of-sample improvement over fair
 2. Done: seconds after 0:40 are faded and labelled "beyond validated window".
 3. Done: sightlines learned from gunfire only (v2), after self-scout showed routes flagged at 0:00 from ability damage over walls.
 4. Done: in local packs, the sightline graph excludes the perspective team's own series, so self-scout never judges a round with sightlines learned from that round (the insight script already did this).
+5. Done: gunfire in the first 2 s is ignored when learning sightlines (v3). Spawn wallbangs (mostly Odin, about 40 m) had created a Lotus cell pair with 169 lines that flagged self-scout routes at 0:00.
+
+**Known limitation:** after v3, 37 of 601 Cloud9 self-scout rounds are still flagged at 0:00–0:02, mostly on Haven. Part of this is real long sightlines (rifle fights across 33–48 series at all round times). Part is wallbang spray that continues past 2 s (one Haven pair: median 3.5 s, mostly Odin). The cutoff was not tuned further after seeing these results.

@@ -1,27 +1,34 @@
 # Progress
 
-## 2026-11-21 (day 2, evening): model v2 and honest re-run
+## 2026-11-21 (day 2, evening): model v3, IntelliJ IDEA, honest re-run — CURRENT STATE
 
-**Changed**
+**Model and data**
 
-- **Sightlines from gunfire only (model v2).** Ability damage crosses walls and created false sightlines (self-scout flagged routes at 0:00). Fixed in `engine/dryrun/feed.py` (damage source) and `model.py` (`is_gunfire`).
-- **Benchmark re-run on v2** (`../gate/out/bench_v2.txt`, `analyze_v2.txt`): slightly weaker than v1 and reported as such in `VALIDATION_REPORT.md` (v1 → v2 table): M vs B1 +1.3% (CI 1.2–1.5%), vs B2 +0.4%, lift 1.88×, 13 of 14 map-folds positive.
-- **Cloud9 insight re-run** (`../gate/out/insight_c9_v2.txt`, per-team breakdown in `insight_c9_v2b.txt`): the pooled v1 effect (opening duels p = 0.018) **did not survive** and is now documented as retracted. What remains is team-specific and exploratory (Cloud9 GC: 39% vs 67% round wins when the route crossed watched ground; Cloud9 VCT: 39% opening duels at surprise spots). README, DEVPOST and VIDEO updated.
-- **Self-scout leak fixed.** Local packs learned the sightline graph from all series, including our own, so a replayed round was partly judged with its own gunfire. `dryrun packs` now excludes the perspective team's series from the graph (`map_model(graph_exclude=...)`), matching the insight script. Packs rebuilt with `../gate/out/rebuild_packs.sh`.
+- **Model v3 (shipped):** sightlines are learned from gunfire only (v2: ability damage crosses walls), and gunfire in the first 2 s of a round is ignored (v3: spawn wallbangs, mostly Odin at about 40 m). Both bugs were found because self-scout flagged real Cloud9 executes at 0:00.
+- **Benchmark** (`../gate/out/bench_v3.txt`, `analyze_v3.txt`):
+  - M vs B1 +1.3% (CI 1.2–1.5%), vs B2 +0.4%, lift 1.88×, 13 of 14 map-folds positive.
+  - v1 was slightly better (+1.5%). The v1 → v2 → v3 table is in `VALIDATION_REPORT.md`.
+- **Cloud9 insight** (`../gate/out/insight_c9_v3.txt`):
+  - The pooled v1 effect (opening duels, p = 0.018) did not survive and is documented as retracted.
+  - What remains is exploratory and post-hoc: Cloud9 GC won 39% vs 64% of rounds when the route crossed watched ground (p = 0.038), and 0 of 10 when the first fight was at an expected spot. The Cloud9 VCT surprise-contact effect is weak (40% vs 54%, p = 0.18).
+- **Local packs** were rebuilt on v3. The sightline graph excludes the perspective team's own series.
+- **Self-scout early flags:** 75 → 37 of 601 rounds flagged at ≤ 0:02. NRG lotus went from 39 to 1. The rest are mostly on Haven: part real long sightlines, part wallbang spray after 2 s. Recorded as a known limitation; the cutoff was not tuned after seeing the results. Check: `cd web && npx vite-node ../../gate/out/flags.ts`.
 
-- **Vitest was collecting the Playwright specs.** The CLI summary said "13 passed" but also "2 failed" test files; this was misread earlier and would have failed CI. Found when the Vitest run configuration was executed inside IntelliJ IDEA. Fixed by scoping Vitest to `src/**/*.test.ts` (`vite.config.ts`).
+**IntelliJ IDEA 2026.3** (details in `docs/JETBRAINS.md`)
 
-**Open issue: early self-scout flags are not fixed**
-
-- After the rebuild, 75 of 601 own rounds are still flagged at ≤ 0:02, almost all in three packs: NRG lotus (39 of 40), NRG haven (9) and G2 haven (9), Leviatán haven (7).
-- The graph exclusion above was methodologically right but did **not** change these counts, so the cause is something else.
-- Leads: (1) at NRG lotus second 1, the flag comes from one long cell pair (about 43 m) with at least K = 10 blurred gunfire lines; the insight script uses K = 20 and flags only 5 of 24 NRG lotus rounds; (2) first contacts at 0.4–2 s are common in the feed (about 8% of rounds before 3 s), so the round start may lag the real barrier drop, or the earliest positions may be stale.
-- Until resolved, do not use NRG lotus self-scout in the video or the write-up.
+- The project is open in IDEA. The Python interpreter is the IDE-created `.venv` at the repo root, with the engine installed into it. The Python facet is set.
+- The built-in MCP server is enabled. All 14 `.run` configurations load. pytest (8/8) and Vitest (13/13) are green in the IDE runners.
+- Python debugger session on `exposure()` done.
+- Inspections: 48 findings, 45 fixed (commit `c92851c`).
+- The in-IDE Vitest run exposed that Vitest collected the Playwright specs. Fixed in `cb044ef`; the command-line "13 passed" had hidden "2 failed files".
+- `.idea/` shareable files committed (`misc.xml` ignored, `workspace.xml` ignored by IDEA).
 
 **Resume here next session**
 
-- Investigate the early flags (leads above). Script: `../gate/out/flags.ts`-style count via `npx vite-node`.
-- IntelliJ IDEA: project is open and the IDE's MCP server is enabled. All 14 run configurations load. Vitest runs green inside the IDE. The Python interpreter still has to be registered (`docs/INTELLIJ.md` §2) before the pytest configuration can start.
+- Owner: take the IDE screenshots listed in `docs/JETBRAINS.md` and put them in `docs/screenshots/jetbrains/`.
+- Owner, optional: one Junie or Air task, logged in `docs/JETBRAINS.md`.
+- Owner: everything in "Owner actions" below (repository, deploy, video, Devpost).
+- Optional engineering: weapon-aware wallbang filter (LMG damage without a kill) as a v4 candidate. It must be pre-registered and re-benchmarked, never tuned on self-scout output.
 
 ## 2026-11-21 (day 2): submission-ready build, pending owner actions
 

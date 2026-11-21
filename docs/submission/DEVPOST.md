@@ -81,10 +81,10 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
 ## A data-backed insight for Cloud9
 
 The analysis replays Cloud9's real attack rounds against each opponent's earlier defensive rounds, with no hindsight (388 rounds).
-- **A result we had to retract:** our first run found that surprise contacts cost Cloud9 opening duels across both teams. After we fixed a sightline bug (ability damage over walls was being counted as line of sight), the pooled effect disappeared. We report that openly.
-- **Cloud9 GC:** routes through ground the opponent historically watched won 39% of rounds, against 67% otherwise (p = 0.021, uncorrected). When the first fight came exactly where the history expected a defender, GC won 0 of 10.
-- **Cloud9 (VCT):** two thirds of first fights came from spots the history did not show as watched, and Cloud9 won only 39% of those opening duels (56% at expected spots).
-- **Lead time:** flags came a median 8.5 s before the real fight, enough time to change the plan.
+- **A result we had to retract:** our first run found that surprise contacts cost Cloud9 opening duels across both teams. After we fixed a sightline bug (ability damage over walls, and spawn wallbangs, were being counted as line of sight), the pooled effect disappeared. We report that openly.
+- **Cloud9 GC:** routes through ground the opponent historically watched won 39% of rounds, against 64% otherwise (p = 0.038, uncorrected). When the first fight came exactly where the history expected a defender, GC won 0 of 10.
+- **Cloud9 (VCT):** two thirds of first fights came from spots the history did not show as watched, and Cloud9 won only 40% of those opening duels (54% at expected spots; weak evidence).
+- **Lead time:** flags came a median 8.7 s before the real fight, enough time to change the plan.
 - **Strength of evidence:** exploratory; nothing survives multiple-comparison correction. The rounds are one click away in the Self-scout tab for VOD review.
 
 ## Accomplishments we're proud of

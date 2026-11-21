@@ -49,10 +49,10 @@ Leak-free, chronological, out-of-sample. The full write-up is in [docs/VALIDATIO
 
 The analysis replays Cloud9's real attack rounds against each opponent's *earlier* defensive rounds (388 rounds, no hindsight). An earlier pooled result did not survive a fix to how sightlines are learned, and the write-up says so. What remains is team-specific and exploratory:
 
-- **Cloud9 GC** won **39%** of rounds whose route crossed ground the opponent's history watched, against **67%** otherwise (p = 0.021, uncorrected). In the 10 rounds where the first fight came exactly where the history expected a defender, GC won none.
-- **Cloud9 (VCT)** is the opposite: two thirds of its first fights came from spots the history did *not* show as watched, and it won only **39%** of those opening duels, against 56% at expected spots.
+- **Cloud9 GC** won **39%** of rounds whose route crossed ground the opponent's history watched, against **64%** otherwise (p = 0.038, uncorrected). In the 10 rounds where the first fight came exactly where the history expected a defender, GC won none.
+- **Cloud9 (VCT)** is the opposite: two thirds of its first fights came from spots the history did *not* show as watched, and it won only **40%** of those opening duels, against 54% at expected spots (weak: p = 0.18).
 
-Flags arrive a median 8.5 s before the real first fight. No test survives multiple-comparison correction, so treat these as hypotheses to review in VOD; the Self-scout tab lists the rounds. See [docs/INSIGHT_C9.md](docs/INSIGHT_C9.md).
+Flags arrive a median 8.7 s before the real first fight. No test survives multiple-comparison correction, so treat these as hypotheses to review in VOD; the Self-scout tab lists the rounds. See [docs/INSIGHT_C9.md](docs/INSIGHT_C9.md).
 
 ## Run it
 
