@@ -58,3 +58,12 @@ See `.junie/guidelines.md`:
 ## Final release verification in IDEA
 
 The release pass added a fifteenth shared configuration, **Web: build offline judge demo**. Through the running IDE's MCP server, `get_file_problems` reported zero errors for `web/src/main.ts` and `engine/dryrun/cli.py` with errors-only inspections. `execute_run_configuration` launched the new configuration inside IDEA and returned exit code 0. It typechecked the app, ran Vite, then packaged the two synthetic opponents in a standalone HTML file. An independent Chromium check opened the portable build offline and switched opponents.
+
+## Review pass of the redesigned UI (2026-11-22)
+
+After the UI redesign, the fixes from the review (commit `4734af9` and follow-ups) were re-checked in the running IDE through its MCP server:
+
+- `execute_run_configuration` **Web: unit tests (Vitest)**: 16 tests finished, 0 failed (includes the new `area.test.ts`).
+- `execute_run_configuration` **Engine: tests (pytest)**: 11 finished, 0 failed, exit code 0.
+- `execute_run_configuration` **Web: build offline judge demo**: exit code 0; produced `web/dist/dry-run.html`.
+- `get_file_problems` (all severities): no errors in `main.ts`, `area.ts`, `camera.ts`, `feed.py`, `cli.py`, `storage.py` or `portable.py`. `main.ts` had 13 warnings. One, a redundant condition in the self-scout list, was fixed. The other 12 are not defects: 8 come from the duplicated-jQuery-selector inspection reading the app's own `$()` helper, 3 from the CSS inspection not recognising inline `width`/`left` styles in template strings, and 1 is the deliberate local `throw` noted above.

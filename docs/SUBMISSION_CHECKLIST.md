@@ -33,9 +33,9 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 
 | Gate | How to verify | Last result |
 |---|---|---|
-| Engine unit tests | `cd engine && .venv/bin/python -m pytest -q` | ✅ 11 passed locally; 8 in the earlier IDEA session |
-| Web unit tests incl. TS↔Python parity | `cd web && npx vitest run` | ✅ 3 files, 14 passed locally; 13 in the earlier IDEA session |
-| End-to-end in Chromium (desktop + mobile, self-scout, comparison, filters, build guard) | `cd web && npx playwright test` | ✅ 19 functional checks including a disk-only judge build; 2 screenshot jobs and the recording job also passed |
+| Engine unit tests | `cd engine && .venv/bin/python -m pytest -q` | ✅ 11 passed (2026-11-22, command line and IDEA pytest runner) |
+| Web unit tests incl. TS↔Python parity | `cd web && npx vitest run` | ✅ 4 files, 16 passed (2026-11-22, command line and IDEA Vitest runner) |
+| End-to-end in Chromium (desktop + mobile, self-scout, comparison, filters, build guard) | `cd web && npx playwright test` | ✅ 22 passed, 3 on-demand capture jobs skipped (2026-11-22). Every test now fails on any uncaught page error. Includes the disk-only judge build, resize during load, pack switching and off-map position clusters |
 | Typecheck | `cd web && npx tsc --noEmit` | ✅ |
 | Production build contains no restricted data | Build plugin + e2e test | ✅ |
 | Out-of-sample validation reproducible | `research/bench.py` + `analyze.py` | ✅ v3 re-run; v1 → v2 → v3 comparison in the report |

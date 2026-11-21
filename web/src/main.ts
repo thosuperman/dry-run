@@ -688,7 +688,7 @@ function renderSelf() {
   for (const { r, i } of order) {
     const o = r.round, li = document.createElement('li');
     const tag = r.contactKind === 'surprise' ? '<span class="tagp sur">surprise</span>' : r.contactKind === 'expected' ? '<span class="tagp exp">expected</span>' : '';
-    const head = !r.results.length ? 'Not enough opponent history' : r.peak === null ? 'Insufficient observed positions' : r.flag !== null ? `Flagged at ${fmt(r.flag)} (${pct(r.flagShare!)})` : `Never above 50%${r.peak !== null ? ` (peak ${pct(r.peak)})` : ''}`;
+    const head = !r.results.length ? 'Not enough opponent history' : r.peak === null ? 'Insufficient observed positions' : r.flag !== null ? `Flagged at ${fmt(r.flag)} (${pct(r.flagShare!)})` : `Never above 50% (peak ${pct(r.peak)})`;
     li.innerHTML = `<div class="t">${head} ${tag}</div><div class="m">vs ${esc(o.vs)} · ${o.date} · first fight ${o.contact !== null ? fmt(o.contact) : '—'} · opening ${o.opening === null ? '—' : o.opening ? 'won' : 'lost'} · round ${o.won ? 'won' : 'lost'}${o.style ? ` · ${esc(o.style)}` : ''}</div>
       <button class="load" data-i="${i}">Load as plan</button>`;
     if (i === S.ownSel) li.classList.add('on');
