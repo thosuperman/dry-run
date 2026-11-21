@@ -61,3 +61,18 @@
 4. Ask organizers on Discord whether real-data frames may appear in the public video, and whether hosted aggregate outputs are allowed.
 5. Record the video from `docs/submission/VIDEO.md` and upload it to YouTube as public.
 6. Publish the AI-workflow story (blog / LinkedIn) and submit on Devpost **before Jan 13 2027, 04:00 JST**.
+
+## Submission audit (self-review as five judges, 2026-11-21)
+
+| Criterion | Score | Evidence | Main weakness |
+|---|---|---|---|
+| Technological implementation | 7/10 | Two-language model with a parity test; chronological validation; e2e suite; build-time data guard | **No JetBrains usage recorded yet.** This is a Stage-1 pass/fail risk. The owner must add real IDE / Junie / Air work. |
+| Design | 7/10 | A coherent dark tactical workspace; every control works; empty, loading and error states; mobile layout tested | The data-derived floor plan is blocky; there are no callout names; label overlap on busy maps |
+| Potential impact | 6/10 | Answers a real coach question with auditable evidence; plan A/B comparison | **Category 1 requires "at least one useful, data-backed tactical insight for Cloud9".** The demo shows synthetic data; a real C9 insight is not yet written up |
+| Quality of idea | 8/10 | No current-cycle entry tests a drawn plan; sports-analytics lineage (sketch-a-play) | The modest +1.5% may read as weak unless the evidence-first framing is clear |
+| Presentation | 6/10 | README, screenshots, storyboard ready | Video not recorded; live demo not deployed |
+
+**Critical before submission:**
+1. Real JetBrains usage and evidence (owner).
+2. One documented, data-backed Cloud9 insight from local GRID mode. Planned approach: self-scout C9's own historical attack paths against an opponent's other defensive rounds, and report aggregates only. Next engineering task.
+3. Deploy the synthetic demo; record the video.
