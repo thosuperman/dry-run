@@ -61,3 +61,9 @@
 - **Missing data is never safe.** An unobserved defender makes a round *unknown* at that second. Comparisons only use moments where every defender is observed.
 - **No future information.** Validation routes are causal, and defender history comes only from earlier series (see `VALIDATION_REPORT.md`).
 - **Restricted data never ships.** The pre-commit hook and CI block GRID files. The production build strips `packs/local` and refuses any non-synthetic pack. An end-to-end test checks `dist/`.
+
+## Release and provenance paths
+
+The offline packager in `tools/portable.py` reads the production asset manifest in the built HTML and the synthetic index. It embeds only indexed packs labelled synthetic, along with the JavaScript and CSS, into one HTML file. In standalone mode all pack reads come from embedded content. Chromium tests open this file from disk with networking disabled and switch opponents.
+
+The local extractor validates series identity and ordered envelope sequences, skips byte-identical replayed envelopes, and binds a versioned source digest to the cached payload digest. Local packs carry a SHA-256 fingerprint over the selected cache files and metadata. Atomic replacement protects readers from partial files. Run pack generation sequentially when multiple perspectives share one output index.

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port 5174",
     "build": "tsc --noEmit && vite build",
+    "portable": "npm run build && python3 ../tools/portable.py dist/dry-run.html",
     "preview": "vite preview --port 5174",
     "test": "vitest run",
     "e2e": "playwright test"

@@ -1,8 +1,14 @@
+# Recorded submission video
+
+The final local cut is [dry-run-demo.mp4](dry-run-demo.mp4), with English narration and an embedded subtitle track. [demo.srt](demo.srt) supplies timed narration and uploadable captions. The first minute records the running synthetic application in Chromium. The final cards present aggregate research and the documented IntelliJ workflow. No local match frames appear in the video.
+
+The recording sequence is reproducible with `cd web && RECORD_DEMO=1 npx playwright test e2e/record.spec.ts`. The earlier storyboard below is an alternative longer cut.
+
 # Demo video package (target 2:45, hard limit 3:00)
 
 **Title:** Dry Run — rehearse your VALORANT execute against the opponent's real rounds
 
-**Thumbnail:** the map with a two-player route turning from green to red. Large text: "Will they see you coming?" Small chip in the corner: "real pro rounds".
+**Thumbnail:** the map with a two-player route turning from green to red. Large text: "Will they see you coming?" Label synthetic footage explicitly.
 
 **YouTube description:**
 > Dry Run lets a VALORANT coach draw an execute and replay it against every round in which the opponent defended that map. You see how often their defenders already had eyes on your route, with confidence intervals and the exact rounds behind every number. It was built for the Cloud9 x JetBrains Sky's The Limit 2026 hackathon (Category 1). Validated out of sample on 435 unseen pro series. Repo: … Live demo: …

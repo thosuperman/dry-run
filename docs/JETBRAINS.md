@@ -54,3 +54,7 @@ See `.junie/guidelines.md`:
 - keep the TS↔Python parity test passing
 - never treat missing defenders as safe
 - no win-prediction claims
+
+## Final release verification in IDEA
+
+The release pass added a fifteenth shared configuration, **Web: build offline judge demo**. Through the running IDE's MCP server, `get_file_problems` reported zero errors for `web/src/main.ts` and `engine/dryrun/cli.py` with errors-only inspections. `execute_run_configuration` launched the new configuration inside IDEA and returned exit code 0. It typechecked the app, ran Vite, then packaged the two synthetic opponents in a standalone HTML file. An independent Chromium check opened the portable build offline and switched opponents.

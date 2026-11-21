@@ -108,3 +108,13 @@
 1. Real JetBrains usage and evidence (owner).
 2. DONE (exploratory, re-run on v2): docs/INSIGHT_C9.md and the Self-scout tab. The pooled v1 effect was retracted; the remaining team-specific findings are weaker evidence.
 3. Deploy the synthetic demo; record the video.
+
+## November 21 completion audit
+
+A second analysis restricting neutral engagement lines to dates before each Cloud9 match confirmed the GC review question and reversed the VCT opening-duel direction. The submission now withdraws that recommendation. Retained the existing route model after a fixed shrinkage candidate degraded F2 log loss. Added finite-history exposure bounds, local brief export, missing-calibration handling, gap-aware comparison curves, feed integrity checks and perspective-specific local pack filenames.
+
+Captured six current synthetic screenshots and an English-narrated, captioned Chromium demo. The AI-workflow case study links to actual IntelliJ sessions. The latest owner actions and test counts are in the submission checklist.
+
+Pipeline verification started with six authorized compressed series in a fresh temporary input directory. Repeated extraction reused each validated cache. Opponent-pack generation, fingerprint checks and own-round enrichment produced four local packs. Three separate feed extractions also matched the archived round payloads exactly. Regenerating both synthetic packs reproduced the committed demo assets byte for byte.
+
+Product verification used Chromium on desktop and mobile, with browser-driven edits and navigation, plus an offline file launch. These are engineering checks. No professional coach participated in a usability trial, so time saved in a real match-prep session remains unmeasured.

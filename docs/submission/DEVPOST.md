@@ -7,7 +7,7 @@
 **Category:** 1 — VALORANT / Game Changers: Tactical Scouting, Utility Placement & Operator Profiler (own pro-tier scouting innovation)
 
 **Links**
-- Repository: *(fill in after pushing)*
+- Repository: https://github.com/thosuperman/dry-run (enable public access at release)
 - Live demo: *(fill in after deploying `web/dist`)*
 - Video: *(fill in after upload)*
 
@@ -15,15 +15,15 @@
 
 ## Elevator pitch
 
-Every scouting tool tells a coach what the opponent does. None of them tells you whether *your* plan walks straight into it.
+A coach has two opening plans and ten minutes to pick which one to review. Which segments run through positions the opponent has repeatedly defended?
 
-In Dry Run you draw the execute: who goes where, at what pace, holding for how long. It is replayed second by second against every real round in which the opponent defended that map. You see how often their defenders already had eyes on your route, with a confidence interval. You also see the exact rounds behind every number: rounds that would have caught you, rounds that stayed clean, and rounds where the data cannot tell.
+In Dry Run you draw the execute: who goes where, at what pace, holding for how long. It is replayed second by second against the selected historical defensive rounds on that map. You see how often their defenders were close enough or had a repeated gunfire line to your route, with a confidence interval. You also see the exact rounds behind every number: rounds that would have caught you, rounds that stayed clean, and rounds where the data cannot tell.
 
 ## Inspiration
 
 - Coaches draw executes on whiteboards and in strategy tools every week. Then they scrub VODs to check whether the plan survives the opponent's setups.
 - The 2026 brief asks for tools that reduce manual VOD review and show evidence behind every tendency, explicitly not a chatbot.
-- We flipped the usual direction: instead of a heatmap of the opponent, the coach's plan becomes the query. Sports analytics did this a decade ago (sketch-a-play systems in the NBA). We found no esports equivalent.
+- We flipped the usual direction: instead of a heatmap of the opponent, the coach's plan becomes the query. Sports analytics did this a decade ago (sketch-a-play systems in the NBA). The ggViz research system applied sketch queries to esports game states. Our contribution is a timed route comparison against one opponent, with explicit evidence gaps.
 
 ## What it does
 
@@ -33,11 +33,11 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
   - Drag, delete, undo/redo, keyboard shortcuts, and named plans saved per opponent.
 - **Risk read.**
   - The route is coloured second by second by the share of the opponent's rounds in which a defender was within 8 m, or stood where fights on that map are repeatedly fought from with a line to that spot.
-  - Every number carries a 95% interval.
+  - The read shows a Wilson interval for classifiable rounds and a separate range across eligible rounds with missing positions.
   - "Likely seen" appears only when the interval supports it.
 - **Evidence explorer.**
   - Caught / clean / unclear rounds with event, date, patch and result.
-  - One-click replay of any round, highlighting the defender who would have spotted you.
+  - One-click replay of any round, highlighting the defender whose position triggered the exposure rule.
 - **Plan A vs Plan B.**
   - Both plans are judged on the same rounds, at the same moments.
   - Exact McNemar test at one pre-set horizon, and a list of the rounds where they disagree.
@@ -66,7 +66,7 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
   - A public synthetic demo: invented map and teams, with true line of sight.
   - A local GRID mode.
   - Restricted data is blocked from git by a pre-commit hook and CI, and from production builds by a build step and an end-to-end test.
-- **JetBrains:** developed in IntelliJ IDEA Ultimate 2026.3. 14 shared run configurations (dev server, browser debugging, Vitest, pytest, Playwright, the data pipeline and the research scripts). IDEA's test runners, Python debugger and code inspections were used on the project, partly driven through the IDE's built-in MCP server. Its Vitest runner exposed a test-scoping bug that had slipped past the command line, and its inspections led to 45 fixes. Details: `docs/JETBRAINS.md`. *(Owner: add Junie / Air here only if used.)*
+- **JetBrains:** developed in IntelliJ IDEA Ultimate 2026.3. 15 shared run configurations (dev server, browser debugging, Vitest, pytest, Playwright, the offline judge build, the data pipeline and the research scripts). IDEA's test runners, Python debugger and code inspections were used on the project, partly driven through the IDE's built-in MCP server. Its Vitest runner exposed a test-scoping bug that had slipped past the command line, and its inspections led to 45 fixes. Details: `docs/JETBRAINS.md`.
 
 ## Challenges we ran into
 
@@ -83,8 +83,8 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
 The analysis replays Cloud9's real attack rounds against each opponent's earlier defensive rounds, with no hindsight (388 rounds).
 - **A result we had to retract:** our first run found that surprise contacts cost Cloud9 opening duels across both teams. After we fixed a sightline bug (ability damage over walls, and spawn wallbangs, were being counted as line of sight), the pooled effect disappeared. We report that openly.
 - **Cloud9 GC:** routes through ground the opponent historically watched won 39% of rounds, against 64% otherwise (p = 0.038, uncorrected). When the first fight came exactly where the history expected a defender, GC won 0 of 10.
-- **Cloud9 (VCT):** two thirds of first fights came from spots the history did not show as watched, and Cloud9 won only 40% of those opening duels (54% at expected spots; weak evidence).
-- **Lead time:** flags came a median 8.7 s before the real fight, enough time to change the plan.
+- **Cloud9 (VCT):** opening-duel rates changed direction when the graph was restricted to earlier neutral matches. We withdrew the VCT tactical recommendation.
+- **Lead time:** under the strict historical cutoff, median time from flag to real first fight was 7.9 seconds in 95 rounds.
 - **Strength of evidence:** exploratory; nothing survives multiple-comparison correction. The rounds are one click away in the Self-scout tab for VOD review.
 
 ## Accomplishments we're proud of
@@ -106,7 +106,7 @@ The analysis replays Cloud9's real attack rounds against each opponent's earlier
 - Model the opponent's defensive response with nearest-neighbour retrieval of rounds where attackers took similar paths.
 - Utility-aware sightlines once landing data exists.
 - Self-scouting mode: test the opponent's likely executes against C9's own defensive rounds.
-- A shareable one-page briefing card per plan.
+- Evaluate the exported preparation brief in a timed session with a coach.
 
 ## Built with
 

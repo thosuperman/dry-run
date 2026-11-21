@@ -2,7 +2,7 @@
 
 **Rehearse your VALORANT execute against the opponent's real defensive rounds — before match day.**
 
-A coach draws the plan: each player's route, pace, holds and timing. Dry Run replays it second by second against every round in which the opponent defended that map. At every point of the route it asks one question: *was one of their defenders already within 8 m, or standing where fights on this map are repeatedly fought from with a line to this spot?* It answers with how often that happened, a 95% interval, and the actual rounds behind the number.
+A coach draws the plan: each player's route, pace, holds and timing. Dry Run replays it second by second against the selected archive of opponent defensive rounds on that map. At every point of the route it asks one question: *was one of their defenders already within 8 m, or standing where fights on this map are repeatedly fought from with a line to this spot?* It answers with how often that happened, a 95% interval, and the actual rounds behind the number.
 
 Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1 (VALORANT / Game Changers tactical scouting).
 
@@ -12,7 +12,7 @@ Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1
 
 - Scouting tools describe what the opponent does: heatmaps, Operator spots, utility lineups. Coaches still have to work out by hand whether *their own* plan walks into it.
 - Dry Run turns the plan into the query. The output is evidence a coach can challenge:
-  - **Caught:** rounds that would have spotted the route
+  - **Caught:** rounds with a defender close to the route or on a recurring engagement line
   - **Clean:** rounds where every defender was observed and the route stayed clear
   - **Unclear:** rounds where the data cannot tell
 
@@ -22,10 +22,10 @@ Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1
 |---|---|
 | **Tactical workspace** | Floor plan reconstructed from where pros actually stood (no game art). Up to 5 player routes, each with pace, start delay and holds. Drag, delete, undo/redo, keyboard shortcuts. Named plans saved per opponent: duplicate, rename, delete. |
 | **Risk read** | Per-second exposure ribbon on the map. Timeline of the share of their rounds that had eyes on the route, with Wilson intervals. The headline says "likely" only when the interval's lower bound is at least 50%. |
-| **Evidence explorer** | Caught / clean / unclear rounds with event, date, patch and result. One-click replay of a single round with the defender who would have seen you. Round timeline with the first real fight and the plant. Filters by recency, outcome and patch. |
+| **Evidence explorer** | Caught / clean / unclear rounds with event, date, patch and result. One-click replay of a single round with the defender whose position triggered the warning. Round timeline with the first real fight and the plant. Filters by recency, outcome and patch. |
 | **Plan A vs B** | Both plans judged on the same rounds, at the same fully observed moments. Exact McNemar test at one pre-set horizon, plus a list of the rounds where the plans disagree. Clearly labelled as observational, not causal. |
 | **Patch awareness** | Mechanical changes measured in the data itself, for example fast initiator recasts collapsing after 11.08. Evidence older than a recorded change is flagged and can be filtered out. Wording separates "observed in data" from "possible relevance". |
-| **Honest uncertainty** | Unobserved defenders are never counted as safe. No number is shown with fewer than 8 fully observed rounds or fewer than 15 opponent rounds. Seconds after 0:40, where validation found no skill, are faded. |
+| **Honest uncertainty** | Unobserved defenders are never counted as safe. No number is shown with fewer than 8 classifiable rounds or fewer than 15 opponent rounds. Seconds after 0:40, where validation found no skill, are faded. |
 | **Two data modes** | A public synthetic demo (invented map and teams) and a local GRID mode for licensed data. Restricted data cannot reach git or a production build. |
 
 | | |
@@ -50,9 +50,9 @@ Leak-free, chronological, out-of-sample. The full write-up is in [docs/VALIDATIO
 The analysis replays Cloud9's real attack rounds against each opponent's *earlier* defensive rounds (388 rounds, no hindsight). An earlier pooled result did not survive a fix to how sightlines are learned, and the write-up says so. What remains is team-specific and exploratory:
 
 - **Cloud9 GC** won **39%** of rounds whose route crossed ground the opponent's history watched, against **64%** otherwise (p = 0.038, uncorrected). In the 10 rounds where the first fight came exactly where the history expected a defender, GC won none.
-- **Cloud9 (VCT)** is the opposite: two thirds of its first fights came from spots the history did *not* show as watched, and it won only **40%** of those opening duels, against 54% at expected spots (weak: p = 0.18).
+- **Cloud9 (VCT)** opening-duel results changed direction under a stricter historical cutoff. We withdrew the original directional recommendation.
 
-Flags arrive a median 8.7 s before the real first fight. No test survives multiple-comparison correction, so treat these as hypotheses to review in VOD; the Self-scout tab lists the rounds. See [docs/INSIGHT_C9.md](docs/INSIGHT_C9.md).
+In the time-ordered sensitivity check, flags arrive a median 7.9 s before the real first fight. No test survives multiple-comparison correction, so treat these as hypotheses to review in VOD; the Self-scout tab lists the rounds. See [docs/INSIGHT_C9.md](docs/INSIGHT_C9.md).
 
 ## Run it
 
@@ -120,3 +120,16 @@ See [docs/JETBRAINS.md](docs/JETBRAINS.md).
 ## Licence
 
 MIT for the code. GRID data and anything derived from it are **not** covered and are never committed. See [docs/DATA_POLICY.md](docs/DATA_POLICY.md). VALORANT is a trademark of Riot Games, Inc. This project is not endorsed by Riot Games, Cloud9 or GRID.
+
+
+## Judge materials
+
+[Watch the narrated demo](docs/submission/dry-run-demo.mp4) · [Captions](docs/submission/demo.srt) · [Research decisions](docs/RESEARCH.md) · [JetBrains workflow story](docs/submission/AI_WORKFLOW.md).
+
+The Read panel exports the prepared plan's evidence summary as text. The missing-position check covers every eligible round, including unresolved positions. Local GRID briefs carry a restricted-use label.
+
+For new authorized offline files, rerun `dryrun extract`, then the same `packs` and `own` commands for each perspective. Extraction checks the compressed source and cached payload against a versioned SHA-256 sidecar. The first refresh rebuilds older unversioned caches. Exact replayed envelopes are skipped, and invalid stream identity or event order reports a file and line. Rebuild the local packs for both teams to migrate existing filenames. Keep a snapshot of the input feeds, metadata CSVs, sidecars and code revision locally to reproduce any historical run.
+
+For a self-contained judge build, run `npm run portable` from `web` or launch **Web: build offline judge demo** in IntelliJ IDEA. Open `web/dist/dry-run.html` in a desktop browser. It includes both synthetic opponents and runs without a server or network connection.
+
+Local opponent packs carry the input dataset fingerprint and perspective. The fingerprint includes extracted series caches and the three metadata tables. The own-round enrichment step checks the fingerprint before joining data. Rebuild the opponent packs after dataset changes.
