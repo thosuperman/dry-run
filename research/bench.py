@@ -112,29 +112,44 @@ def rows_for(r, hist, vis, h0, hopp):
     """feature rows for each contact-free second of r."""
     AX, AY = route_causal(r)
     T = r['y'] if r['y'] is not None else r['end']
+    seconds = np.arange(int(min(T, SMAX - 1)) + 1)
+    count = len(seconds)
+    # Evaluate the same pair rule for all seconds at once. Axis order is time,
+    # historical round, defender, attacker. A past round ends at its own first fight.
+    ax, ay = AX[:count, None, None, :], AY[:count, None, None, :]
+    def stack(key):
+        return np.stack([h[key][:count] for h in hist], axis=1)
+    live = seconds[:, None] < np.array([h['until'] for h in hist])[None, :]
+    observed = stack('O')
+    dx, dy, dc = stack('X'), stack('Y'), stack('C')
+    valid = live[:, :, None, None] & observed[:, :, :, None] & ~np.isnan(ax)
+    near = (np.hypot(dx[:, :, :, None] - ax, dy[:, :, :, None] - ay) <= R_NEAR) & valid
+    cells = cellid(np.nan_to_num(ax), np.nan_to_num(ay))
+    pairs = pairkey(dc[:, :, :, None], cells)
+    check = valid & (dc[:, :, :, None] >= 0) & ~near
+    hit = near.copy()
+    if len(vis):
+        keys = pairs[check]
+        hit[check] = vis[np.minimum(np.searchsorted(vis, keys), len(vis) - 1)] == keys
+    exposed = hit.any(axis=(2, 3))
+    prox = near.any(axis=(2, 3))
+    full = observed.all(axis=2) & live
+    n_live = live.sum(axis=1)
+    n_hit, n_prox = exposed.sum(axis=1), prox.sum(axis=1)
+    effective = n_hit + (full & ~exposed).sum(axis=1)
+    prox_eff = n_prox + (full & ~prox).sum(axis=1)
+    has_route = (~np.isnan(AX[:count])).any(axis=1)
     rows = []
-    for s in range(0, int(min(T, SMAX - 1)) + 1):
-        y = 1 if (r['y'] is not None and int(r['y']) == s) else 0
-        am = ~np.isnan(AX[s])
-        base = dict(s=s, y=y, h0=h0[s], hopp=hopp[s], sid=r['sid'], map=r['map'])
-        H = [h for h in hist if s < h['until']]
-        if not am.any() or not H:
-            rows.append({**base, 'n_use': len(H), 'route_ok': bool(am.any()), 'e_sl': np.nan, 'e_px': np.nan, 'e_lo': np.nan, 'unk': np.nan}); continue
-        ax, ay = AX[s][am], AY[s][am]; ac = cellid(ax, ay)
-        DX = np.stack([h['X'][s] for h in H]); DY = np.stack([h['Y'][s] for h in H])
-        DO = np.stack([h['O'][s] for h in H]); DC = np.stack([h['C'][s] for h in H])
-        dist = np.hypot(DX[:, :, None] - ax[None, None, :], DY[:, :, None] - ay[None, None, :])
-        near = (dist <= R_NEAR) & DO[:, :, None]
-        pk = pairkey(DC[:, :, None], ac[None, None, :])
-        sl = np.isin(pk, vis) & DO[:, :, None] & (DC[:, :, None] >= 0)
-        exp_sl = (near | sl).any(axis=(1, 2)); exp_px = near.any(axis=(1, 2))
-        unknown = (~DO).any(axis=1)
-        safe_sl = ~exp_sl & ~unknown; safe_px = ~exp_px & ~unknown
-        n = len(H)
-        e_sl = exp_sl.sum() / max(exp_sl.sum() + safe_sl.sum(), 1)
-        e_px = exp_px.sum() / max(exp_px.sum() + safe_px.sum(), 1)
-        rows.append({**base, 'n_use': n, 'route_ok': True, 'e_sl': e_sl, 'e_px': e_px,
-                     'e_lo': exp_sl.sum() / n, 'unk': (unknown & ~exp_sl).sum() / n, 'n_eff': int(exp_sl.sum() + safe_sl.sum())})
+    for s in range(count):
+        valid_row = bool(has_route[s] and n_live[s])
+        row = dict(s=s, y=int(r['y'] is not None and int(r['y']) == s), h0=h0[s],
+                   hopp=hopp[s], sid=r['sid'], map=r['map'], n_use=int(n_live[s]),
+                   route_ok=bool(has_route[s]), e_sl=np.nan, e_px=np.nan, e_lo=np.nan, unk=np.nan)
+        if valid_row:
+            row.update(e_sl=n_hit[s] / max(effective[s], 1), e_px=n_prox[s] / max(prox_eff[s], 1),
+                       e_lo=n_hit[s] / n_live[s], unk=(n_live[s] - effective[s]) / n_live[s],
+                       n_eff=int(effective[s]))
+        rows.append(row)
     return rows
 
 def logit(p): p = np.clip(p, 1e-4, 1 - 1e-4); return np.log(p / (1 - p))

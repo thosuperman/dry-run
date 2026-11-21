@@ -15,13 +15,15 @@ def pooled(fold=None):
 
 def boot(rows, y, P, a, b, B=1000, seed=0):
     """series-level bootstrap of mean log-loss difference a-b (negative = a better) and relative skill."""
-    sids = np.array([r['sid'] for r in rows]); u = np.unique(sids)
-    idx = {s: np.where(sids == s)[0] for s in u}
+    u, indices = np.unique([r['sid'] for r in rows], return_inverse=True)
     la, lb = ll(P[a], y), ll(P[b], y)
-    rnd = np.random.default_rng(seed); diffs = []; skills = []
-    for _ in range(B):
-        pick = np.concatenate([idx[s] for s in rnd.choice(u, len(u))])
-        d = la[pick].mean() - lb[pick].mean(); diffs.append(d); skills.append(-d / lb[pick].mean())
+    count = np.bincount(indices)
+    baseline = np.bincount(indices, weights=lb)
+    delta = np.bincount(indices, weights=la - lb)
+    draws = np.random.default_rng(seed).integers(len(u), size=(B, len(u)))
+    totals = delta[draws].sum(axis=1)
+    diffs = totals / count[draws].sum(axis=1)
+    skills = -totals / baseline[draws].sum(axis=1)
     return la.mean() - lb.mean(), np.percentile(diffs, [2.5, 97.5]), np.mean(skills), np.percentile(skills, [2.5, 97.5]), len(u)
 
 for fold in ('F1', 'F2', None):

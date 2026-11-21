@@ -1,4 +1,4 @@
-"""Self-scout insight: would Dry Run, run before each match, have flagged the routes Cloud9 actually took on attack?
+"""Self-scout insight: would the archived evidence have flagged the routes Cloud9 actually took on attack?
 
 For every Cloud9 / Cloud9 GC attack round:
   route   = Cloud9's real attacker positions, causal (no look-ahead), until the round's first contact
@@ -6,7 +6,7 @@ For every Cloud9 / Cloud9 GC attack round:
   graph   = sightline graph from all rounds except any Cloud9 series (no leakage from evaluated rounds)
   flag    = first second where >= 50% of fully observed historical rounds had eyes on a Cloud9 player,
             with at least 8 such rounds (the product's abstention rule)
-Reports aggregates only.  Usage: python insight_c9.py DATA_DIR CACHE_DIR
+Reports aggregates only.  Usage: python insight_c9.py DATA_DIR CACHE_DIR [--as-of]
 """
 import sys, collections, math
 from pathlib import Path
@@ -39,15 +39,24 @@ def wilson(k, n, z=1.96):
     return (max(0, c - h), min(1, c + h))
 
 rows = []
-graphs = {}
+as_of = "--as-of" in sys.argv[3:]
+print("Graph mode:", "prior neutral series only" if as_of else "fixed retrospective neutral graph")
 for m, mr in by_map.items():
     att_rounds = [r for r in mr if [t for t, sd in r['sides'].items() if sd == 'attacker' and t in c9]]
     if not att_rounds: continue
-    if m not in graphs:
-        graphs[m] = model.visible_set(model.sightline_counts([r for r in mr if r['sid'] not in c9_series]), K)
-    vis = graphs[m]
+    neutral = sorted((r for r in mr if r['sid'] not in c9_series), key=lambda h: h['date'])
+    counts = collections.Counter()
+    next_round = 0
+    vis = model.visible_set(model.sightline_counts([] if as_of else neutral), K)
     hist_cache = {}
-    for r in att_rounds:
+    for r in sorted(att_rounds, key=lambda h: h['date']):
+        if as_of:
+            start = next_round
+            while next_round < len(neutral) and neutral[next_round]['date'] < r['date']:
+                next_round += 1
+            if next_round > start:
+                counts.update(model.sightline_counts(neutral[start:next_round]))
+                vis = model.visible_set(counts, K)
         c9_team = [t for t, sd in r['sides'].items() if sd == 'attacker' and t in c9][0]
         opp = r['def_team']
         prior = sorted([h for h in mr if h['def_team'] == opp and h['date'] < r['date'] and h['sid'] != r['sid']],

@@ -114,3 +114,28 @@ The model provides a small but reproducible, out-of-sample improvement over fair
 5. Done: gunfire in the first 2 s is ignored when learning sightlines (v3). Spawn wallbangs (mostly Odin, about 40 m) had created a Lotus cell pair with 169 lines that flagged self-scout routes at 0:00.
 
 **Known limitation:** after v3, 37 of 601 Cloud9 self-scout rounds are still flagged at 0:00–0:02, mostly on Haven. Part of this is real long sightlines (rifle fights across 33–48 series at all round times). Part is wallbang spray that continues past 2 s (one Haven pair: median 3.5 s, mostly Odin). The cutoff was not tuned further after seeing these results.
+
+## Independent checks on the archived v3 predictions
+
+We evaluated one fixed candidate, a 50:50 average of the released benchmark's route and opponent-timing probabilities. The hypothesis was that shrinkage would improve calibration under partial observability. Both methods scored the same seconds. No new parameters were fitted.
+
+| Holdout | Seconds / series | Timing log loss | Route log loss / Brier | Blend log loss / Brier | 95% interval for blend minus route log loss |
+|---|---:|---:|---:|---:|---:|
+| F1 | 47,912 / 109 | .212080 | .210106 / .052233 | .210324 / .052228 | −.000096 to +.000534 |
+| F2 | 147,535 / 326 | .216027 | .212831 / .053638 | .213515 / .053710 | +.000484 to +.000885 |
+
+The paired bootstrap resamples whole series 2,000 times per fold. Coverage is identical by construction. Runtime was about three seconds including reading the archive on the development machine. We retained v3. These folds have informed multiple development decisions and should be followed by a genuinely new temporal holdout.
+
+The read's eight-classifiable-round threshold qualified 28,276 seconds in F1 and 90,544 in F2. Route log-loss improvement over opponent timing on those subsets was 1.19% and 1.74%. Median width of the missing-position range among qualified seconds was 41 and 43 percentage points respectively. In both folds its 90th percentile was about 65 points. This motivated a separate missing-position range in the read and its export.
+
+**Benchmark scope.** The original harness retains 1,511 F1 seconds and 4,739 F2 seconds with zero classifiable historical rounds when attacker coordinates and some eligible history exist. For these rows the archived route exposure feature is zero. The browser withholds exposure and falls back to opponent timing for the cumulative model. The benchmark also accepts empty source labels in historical gunfire lines while current pack fitting excludes those labels. The 1.3% is a result for the historical benchmark specification. It is not an end-to-end accuracy measurement of the served browser model, new strategies or future opponents.
+
+**Coverage reproduction.** Across 200 sampled series and 2,447,847 defender-seconds, snapshot-bracket coverage was 46.9%. The stricter position-change definition yielded 43.5%, varying from 30.7% away from combat to 69.3% near combat. At round-second level, all alive defenders had fresh positions in 36%, some in 10% and none in 54%. These are different units and do not contradict each other.
+
+Reproduce with the engine interpreter and trusted local benchmark output using `python research/shrinkage.py PATH_TO_BENCHMARK.pkl`.
+
+The strict historical self-scout sensitivity run reproduced the GC comparison but reversed the descriptive VCT duel direction. We withdrew the VCT recommendation. See [the team analysis](INSIGHT_C9.md).
+
+## Full benchmark reproduction
+
+A fresh run from the 41,401 usable cached rounds reproduced all 195,447 evaluated seconds in 435 held-out series. We batched the historical exposure calculation across seconds and resampled per-series loss totals for the bootstrap. Against the archived v3 artifacts, all 14 map-folds matched on feature rows, targets, selected thresholds, exclusion counts and predictions. The maximum absolute probability difference was zero. The pooled log-loss gain remained 1.3% (95% series-bootstrap interval 1.2–1.5%). This reproduction preserves the historical benchmark specification and its limitations above.

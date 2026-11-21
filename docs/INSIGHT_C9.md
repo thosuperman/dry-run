@@ -4,15 +4,25 @@ Script: `research/insight_c9.py`, run on the licensed GRID data locally (model v
 
 ## Question
 
-In Cloud9's real attack rounds, suppose Dry Run had been run **before each match**, using only what was knowable then. Would it have flagged the routes Cloud9 actually took? And did those rounds go differently?
+In Cloud9's real attack rounds, use only earlier opponent rounds for the defensive histories. Would it have flagged the routes Cloud9 actually took? And did those rounds go differently?
 
-## Method (no hindsight)
+## Time-ordered sensitivity check
+
+We reran all 696 attack rounds with `research/insight_c9.py DATA CACHE --as-of`. For each match date, the engagement graph now includes only earlier neutral series. Opponent defensive history also precedes the date. Both methods evaluated 388 rounds and withheld 308.
+
+**The GC review question survives.** Of 75 evaluable GC rounds, 13 of 33 flagged rounds were won (39%), compared with 27 of 42 unflagged (64%). Ten first fights occurred at a flagged spot and GC lost all ten rounds. The comparison is post-hoc and the rounds share matches. Use those ten as a VOD queue.
+
+**The VCT opening-duel interpretation reverses.** Under historical cutoffs the opening-duel win rate is 7/20 (35%) at expected positions and 48/103 (47%) at surprise positions, Fisher p = .462. Withdraw the earlier VCT recommendation. Across both teams, the stricter median lead was 7.9 seconds in 95 flagged rounds with recorded first contact.
+
+The browser self-scout tab compares against the selected pack's other series. The time-ordered analysis is a separate offline evaluation.
+
+## Original retrospective method
 
 - **Route:** Cloud9's real attacker positions in each attack round, causal (never interpolated into the future), up to the round's first fight.
 - **Opponent knowledge:**
   - The defending team's rounds on that map from series that started **before** the match. Latest 60; at least 15 required, otherwise abstain.
-  - The sightline graph is learned from **gunfire only**, ignoring the first 2 s of each round (spawn wallbangs), from all rounds **except any Cloud9 series**.
-- **Flag:** the first second at which at least 50% of fully observed historical rounds had a defender within 8 m of, or with an established sightline to, a Cloud9 player. At least 8 fully observed rounds are required, which is the product's abstention rule.
+  - The sightline graph is learned from **gunfire only**, ignoring the first 2 s of each round (spawn wallbangs), from all rounds **except any Cloud9 series**. This fixed map graph can include later neutral series, so the self-scout analysis is retrospective.
+- **Flag:** the first second at which at least 50% of classifiable historical rounds had a defender within 8 m of, or with an established sightline to, a Cloud9 player. At least 8 classifiable rounds are required, which is the product's abstention rule.
 
 ## Coverage
 
@@ -57,10 +67,10 @@ The Cloud9 GC direction was the same in v1 (47% vs 63%) and v2 (39% vs 67%), so 
    - GC won 39% of rounds whose route crossed ground the opponent's history watched, against 64% otherwise.
    - In 10 rounds the first fight happened exactly where the history said a defender would be. GC won none of them.
    - Small samples and post-hoc. It is a reason to review those rounds in VOD and to compare alternative plans in Dry Run before the match, not a proven rule.
-2. **Cloud9 (VCT): the problem is the unexpected angle, not the watched one** (hypothesis).
+2. **Historical VCT hypothesis, withdrawn after the time-ordered check above.**
    - Two thirds of first fights came from spots the opponent's history did not show as watched.
    - Cloud9 won 40% of those opening duels, against 54% when the fight was where the history expected it (p = 0.18: weak).
-   - Cloud9 does fine fighting into known positions. The Self-scout tab lists the surprise-contact rounds for review.
+   - Review individual rounds. The directional comparison depends on graph vintage.
 3. **Flags come early enough to act on.** The median flag comes 8.7 s before the real first fight: enough time in a plan to add utility or change timing on the marked segment.
 4. **What not to conclude.**
    - This is observational. A flagged route is not "bad", and an unflagged one is not "safe".
