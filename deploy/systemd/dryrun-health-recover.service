@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart nginx after a failed Dry Run health check
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo "health check failed: restarting nginx"; /usr/sbin/nginx -t && /bin/systemctl restart nginx'

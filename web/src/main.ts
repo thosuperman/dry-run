@@ -50,7 +50,9 @@ async function readPackFile(path: string) {
 
 async function loadIndex() {
   const sel = $<HTMLSelectElement>('pack'); sel.innerHTML = '';
-  for (const [dir, label] of [['synthetic', 'Synthetic demo (public)'], ['local', 'GRID data (local, restricted)']] as const) {
+  // Production builds never contain local packs (the build strips them), so only the dev server looks for them.
+  const sources = [['synthetic', 'Synthetic demo (public)'], ['local', 'GRID data (local, restricted)']] as const;
+  for (const [dir, label] of import.meta.env.DEV ? sources : sources.slice(0, 1)) {
     try {
       const idx = await readPackFile(dir + '/index.json'); const g = document.createElement('optgroup'); g.label = label;
       for (const p of idx.packs) {
