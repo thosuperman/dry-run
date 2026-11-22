@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- Video director: the real Dry Run app runs unmodified in the iframe. This page only adds a caption band,
+     full-frame title cards, a camera (CSS zoom on the iframe) and a click indicator, because headless
+     capture shows no OS cursor. Served next to the production build by tools/video/capture.mjs. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dry Run demo director</title>
+<style>
+  :root { --band: 120px; --accent: #5fc4ff; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #07111b;
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif; color: #eaf4ff; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: calc(1080px - var(--band)); overflow: hidden; }
+  #cam { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 1.1s cubic-bezier(.45,.05,.25,1); }
+  #app { width: 1920px; height: calc(1080px - var(--band)); border: 0; display: block; }
+  #band { position: absolute; left: 0; right: 0; bottom: 0; height: var(--band); background: #050c14;
+    border-top: 1px solid #1d3b55; display: flex; align-items: center; gap: 28px; padding: 0 56px; box-sizing: border-box; }
+  #chip { flex: none; font: 600 15px/1 ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid #2b5878; padding: 9px 12px; border-radius: 6px; min-width: 10px; }
+  #chip:empty { visibility: hidden; }
+  #cap { font-size: 31px; line-height: 1.32; font-weight: 500; text-wrap: balance; transition: opacity .25s; }
+  #card { position: absolute; left: 0; right: 0; top: 0; bottom: var(--band); display: flex; align-items: center; justify-content: center;
+    background: rgba(5,12,20,.94); opacity: 0; transition: opacity .7s ease; pointer-events: none; }
+  #card.on { opacity: 1; }
+  #card.side { justify-content: flex-end; background: linear-gradient(270deg, rgba(5,12,20,.96) 0 40%, rgba(5,12,20,.6) 52%, rgba(5,12,20,0) 66%); }
+  .inner { max-width: 1400px; padding: 0 120px; }
+  .side .inner { max-width: 760px; padding: 0 90px 0 0; }
+  .mark { display: flex; align-items: center; gap: 30px; font-weight: 800; font-size: 130px; letter-spacing: 8px; }
+  .mark i { width: 84px; height: 84px; border: 9px solid var(--accent); transform: rotate(45deg); border-radius: 10px; flex: none; }
+  .mark b { color: var(--accent); }
+  h1 { font-size: 76px; line-height: 1.08; margin: 0 0 26px; letter-spacing: -.02em; }
+  h2 { font-size: 46px; line-height: 1.2; margin: 34px 0 18px; font-weight: 700; }
+  p, li { font-size: 33px; line-height: 1.45; color: #b8cfe4; margin: 0 0 12px; }
+  ul { margin: 18px 0 0; padding-left: 36px; }
+  .big { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1; letter-spacing: -.02em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px 72px; margin-top: 36px; }
+  .note { font-size: 24px; color: #7f9fbd; margin-top: 30px; }
+  .url { font: 600 44px/1 ui-monospace, Menlo, monospace; color: var(--accent); margin-top: 40px; }
+  .shots { display: flex; gap: 26px; margin-top: 30px; }
+  .shots img { width: 560px; border: 1px solid #2b5878; border-radius: 10px; }
+  #ptr { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+    border: 3px solid #fff; background: rgba(95,196,255,.35); box-shadow: 0 0 0 2px rgba(0,0,0,.45);
+    left: -100px; top: -100px; transition: left .45s ease, top .45s ease, opacity .3s; opacity: 0; pointer-events: none; }
+  #ptr.on { opacity: 1; }
+  #ptr.click { animation: ripple .45s ease-out; }
+  @keyframes ripple { 0% { box-shadow: 0 0 0 0 rgba(95,196,255,.85); } 100% { box-shadow: 0 0 0 26px rgba(95,196,255,0); } }
+</style>
+</head>
+<body>
+<div id="stage"><div id="cam"><iframe id="app" src="./#synthetic%2Fsynthetic_0.json" title="Dry Run"></iframe></div></div>
+<div id="band"><span id="chip"></span><span id="cap"></span></div>
+<div id="card"><div class="inner" id="cardInner"></div></div>
+<div id="ptr"></div>
+<script>
+  const $ = id => document.getElementById(id);
+  let capTimers = [];
+  window.director = {
+    // Captions: [[startSecondsWithinScene, text], ...], scheduled on this page's clock.
+    scene(title, captions) {
+      capTimers.forEach(clearTimeout); capTimers = [];
+      $('chip').textContent = title || '';
+      for (const [at, text] of captions) capTimers.push(setTimeout(() => { $('cap').textContent = text; }, at * 1000));
+    },
+    card(html, mode = 'full') {
+      if (!html) { $('card').classList.remove('on'); return; }
+      $('cardInner').innerHTML = html; $('card').className = mode === 'side' ? 'side on' : 'on';
+    },
+    // Camera: zoom z around point (x, y) of the stage; z = 1 resets.
+    cam(x, y, z) {
+      const W = 1920, H = 1080 - 120;
+      const tx = Math.min(0, Math.max(W - W * z, W / 2 - x * z)), ty = Math.min(0, Math.max(H - H * z, H / 2 - y * z));
+      $('cam').style.transform = z === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${z})`;
+    },
+    pointer(x, y, click = false) {
+      const p = $('ptr'); p.classList.add('on'); p.style.left = x + 'px'; p.style.top = y + 'px';
+      if (click) { p.classList.remove('click'); void p.offsetWidth; p.classList.add('click'); }
+    },
+    hidePointer() { $('ptr').classList.remove('on'); },
+  };
+</script>
+</body>
+</html>
