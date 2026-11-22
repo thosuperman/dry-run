@@ -1,54 +1,53 @@
-# Submission checklist: Cloud9 x JetBrains Sky's The Limit 2026
+# Submission checklist: Cloud9 × JetBrains "Sky's The Limit" 2026
 
-**Deadline: Jan 12, 2027, 11:00 PST (Jan 13, 04:00 JST).**
+**Deadline: January 12, 2027, 11:00 PT (January 13, 04:00 JST).** Judging runs January 27 to February 3, 2027. Requirements were re-read from cloud9.devpost.com (official rules and submission specifics) on 2026-11-22.
 
-Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/rules`, checked 2026-11-20/21.
-
-**Status key**
-- ✅ done and verified in this repo
-- 🟡 prepared, needs the owner
-- ❌ not done
+Status: ✅ done and verified · 🟡 needs the owner · ❌ not done
 
 ## Official requirements
 
 | # | Requirement | Deliverable | Status |
 |---|---|---|---|
-| 1 | Build or significantly update a working application using at least one JetBrains tool | Dry Run, started 2026-11-21 (after the Nov 17 opening) | ✅ app · ✅ IntelliJ IDEA used: runners, debugger, inspections; logged in `docs/JETBRAINS.md` · 🟡 owner adds IDE screenshots |
-| 2 | Public repo (GitHub, GitLab or Bitbucket) with all source, assets and run instructions | github.com/thosuperman/dry-run (private, pushed 2026-11-21), README | ✅ pushed · 🟡 **switch to public before submitting** |
-| 3 | Open-source LICENSE at the root, detected by GitHub | `LICENSE` (MIT) | ✅ file · ✅ GitHub detects MIT |
-| 4 | Working demo link (website) or judge-accessible build | https://dryrun.hayaix.tech (AWS Lightsail, static synthetic build, HTTPS); `docs/DEPLOYMENT.md` | ✅ live since 2026-11-22; full journey, reboot and crash recovery verified; USD 7/month until deleted after judging |
-| 5 | Text description: features, plus which JetBrains tools did what | `docs/submission/DEVPOST.md` | ✅ text, including the JetBrains paragraph · 🟡 add Junie / Air only if used |
-| 6 | Methodology write-up | `DEVPOST.md` §Methodology, `docs/VALIDATION_REPORT.md` | ✅ |
-| 7 | Demo video under 3 minutes, public on YouTube, project working on its target device, no unlicensed music or third-party trademarks | `docs/submission/VIDEO.md` (storyboard, script, captions, recording steps) | ✅ recorded 96-second narrated MP4 and SRT · 🟡 upload to YouTube |
-| 8 | Choose one category | Category 1 (VALORANT / Game Changers) | 🟡 select on Devpost |
-| 9 | English | All documents in English | ✅ |
-| 10 | Cat 1: at least one useful, data-backed tactical insight for Cloud9 with supporting evidence | `docs/INSIGHT_C9.md` (self-scout; exploratory, with caveats); Self-scout tab | ✅ re-run on model v3: pooled v1 effect retracted; team-specific findings remain (exploratory) |
-| 11 | Cat 1: insights derivable visually, not in a chatbot format | Map ribbon, timeline, evidence replay, comparison | ✅ |
-| 12 | Riot / third-party IP: no unlicensed trademarks or assets | No game art (floor plans come from data); VALORANT named only descriptively; not-endorsed notice in README | ✅ |
-| 13 | GRID data licence: no redistribution, no data in repo, AI-tool opt-outs | `docs/DATA_POLICY.md`, pre-commit hook, CI guard, build-time pack guard, e2e check of `dist/` | ✅ technical · 🟡 owner confirms AI-tool training opt-outs are on |
-| 14 | Bonus (optional): direct URL to a case study or short video on JetBrains IDEs / Junie / Air usage | `docs/submission/AI_WORKFLOW.md` | ✅ case study written from documented IntelliJ sessions · 🟡 public URL |
-| 15 | Project new, or significantly updated after Nov 17, 2026 | First commit 2026-11-21 | ✅ |
+| 1 | Built with at least one JetBrains tool (IDE, Air or Junie) | IntelliJ IDEA Ultimate 2026.3; runs dated in `submission/jetbrains/workflow-evidence.md` | ✅ · 🟡 IDE screenshots (optional but strengthening) |
+| 2 | Project new or significantly updated after Nov 17, 2026 | First commit 2026-11-21 | ✅ |
+| 3 | Working demo link (website) | https://dryrun.hayaix.tech; HTTPS, no sign-in, synthetic data | ✅ verified in Chromium 2026-11-22: full journey, mobile, reboot and crash recovery |
+| 4 | Public repository with all source, assets and run instructions | github.com/thosuperman/dry-run, README "Run it" and "Built with JetBrains IntelliJ IDEA" | ✅ content and a fresh-clone test · 🟡 **switch from private to public** |
+| 5 | Open-source licence detected by GitHub | `LICENSE` (MIT), detected | ✅ |
+| 6 | Text description of features, demonstrating JetBrains use | `submission/devpost-description.md` | ✅ |
+| 7 | Demo video under 3 minutes, public on YouTube, showing the project working, no unlicensed trademarks or music | `submission/demo-video.mp4`: 2:38, 1920×1080, real app footage, narration and captions, no music, no game art or logos | ✅ file verified (duration, A/V sync within 0.01 s, captions) · 🟡 upload as Public and paste the link |
+| 8 | Methodology write-up | `submission/methodology.md` | ✅ |
+| 9 | Tooling explanation: which JetBrains tools and what each did | `devpost-description.md`, "JetBrains tooling"; `submission/jetbrains/` | ✅ |
+| 10 | Category 1: at least one data-backed tactical insight for Cloud9 with supporting evidence (sample size) | Cloud9 GC 39% vs 64% (75 rounds); `docs/INSIGHT_C9.md`; Self-scout tab | ✅ exploratory, caveats stated |
+| 11 | Category 1: insights derivable visually, not in a chatbot format | Map ribbon, timeline, evidence replay, comparison, self-scout | ✅ |
+| 12 | Riot policy and third-party IP | No game art (floor plans come from data); Riot disclaimer in the app; VALORANT named descriptively only | ✅ |
+| 13 | GRID data used with permission, not redistributed | `docs/DATA_POLICY.md`; pre-commit hook, CI guard, build plugin, e2e check, deploy-script check; the public demo is synthetic only | ✅ technical · 🟡 owner confirms AI-tool no-training settings |
+| 14 | Free access for judges until judging ends | The Lightsail demo runs until deleted (USD 7/month). Certificate auto-renews; the current one expires 2027-02-19 | ✅ |
+| 15 | Bonus (optional): direct URL to an AI-powered workflow story about JetBrains IDEs, Junie or Air | `submission/ai-workflow-case-study.md` (a repository write-up is explicitly accepted) | ✅ · URL valid once the repository is public |
 
-## Quality gates (this repo)
+## Quality gates (2026-11-22)
 
-| Gate | How to verify | Last result |
-|---|---|---|
-| Engine unit tests | `cd engine && .venv/bin/python -m pytest -q` | ✅ 12 passed on the command line (2026-11-22); 11 in the IDEA pytest runner before the restarted-feed test was added |
-| Web unit tests incl. TS↔Python parity | `cd web && npx vitest run` | ✅ 4 files, 16 passed (2026-11-22, command line and IDEA Vitest runner) |
-| End-to-end in Chromium (desktop + mobile, self-scout, comparison, filters, build guard) | `cd web && npx playwright test` | ✅ 22 passed, 3 on-demand capture jobs skipped (2026-11-22). Every test now fails on any uncaught page error. Includes the disk-only judge build, resize during load, pack switching and off-map position clusters |
-| Typecheck | `cd web && npx tsc --noEmit` | ✅ |
-| Production build contains no restricted data | Build plugin + e2e test | ✅ |
-| Out-of-sample validation reproducible | `research/bench.py` + `analyze.py` | ✅ v3 re-run; v1 → v2 → v3 comparison in the report |
-| CI | `.github/workflows/ci.yml` | ✅ green on GitHub (data-guard, engine, web) · note: actions still target Node 20 (deprecation warning) |
+| Gate | Result |
+|---|---|
+| Engine tests (pytest) | ✅ 12 passed; command line, IDEA runner and a fresh clone |
+| Web unit tests including TS↔Python parity (Vitest) | ✅ 16 passed; command line, IDEA runner and a fresh clone |
+| End-to-end in Chromium (Playwright) | ✅ 22 passed; command line, IDEA runner and a fresh clone. Every test fails on any uncaught page error |
+| Typecheck (`tsc --noEmit`) | ✅ |
+| Lint and inspections (IntelliJ IDEA) | ✅ no errors; `main.ts` has 4 warnings, none of them defects (`workflow-evidence.md`) |
+| Production build has synthetic data only | ✅ build plugin, e2e check, deploy-script check |
+| Dependency audit | ✅ production dependencies: 0 npm vulnerabilities; Python: none found (pip-audit). 🟡 Dev-only tooling (Vitest 2, esbuild through Vite 5, Playwright 1.49, tinypool) has advisories. It never ships; upgrading needs major Vite and Vitest versions, deferred until after the deadline |
+| Fresh clone from GitHub | ✅ install, typecheck, all 50 tests, engine CLI |
+| Live site | ✅ valid TLS, HTTP→HTTPS, security headers, page loads in about 0.7 s, no console errors |
+| Model validation reproducible | ✅ re-run on corrected caches 2026-11-22 (`docs/VALIDATION_REPORT.md`, "Correction") |
+| CI (GitHub Actions) | ✅ data-guard, engine and web jobs on every push |
 
-## Owner-only actions (in order)
+## Owner-only actions, in order
 
-1. ✅ Repo opened in IntelliJ IDEA; run configurations verified.
-2. Take the IDE screenshots listed in `docs/JETBRAINS.md`. Optionally run one Junie or Air task and log it.
-3. Confirm no-training / no-retention settings in any AI tool that touched the data.
-4. The recorded footage uses only synthetic rounds. Obtain organizer guidance if replacing it with licensed real-match frames.
-5. ✅ Repo created (private) and pushed; licence detected; CI green. Push the local release commits and make it **public** before submitting.
-6. ✅ Deployed to https://dryrun.hayaix.tech (2026-11-22). Delete the Lightsail resources after judging (`docs/DEPLOYMENT.md`, "Stop paying for it").
-7. Upload the recorded `docs/submission/dry-run-demo.mp4` to YouTube as public, attach `demo.srt`, and add the link.
-8. Publish the AI-workflow story and add its URL.
-9. Submit on Devpost before **Jan 13 2027, 04:00 JST**.
+1. 🟡 **IDE screenshots** (about 10 minutes, optional but they strengthen the JetBrains criteria): follow `submission/jetbrains/README.md`, then optionally rerun `bash tools/video/make.sh` to put two of them into the video.
+2. 🟡 **Confirm AI-tool no-training/no-retention settings** for every AI tool that saw licensed data (GRID licence).
+3. 🟡 **Make the GitHub repository public** (*Settings → General → Danger Zone → Change visibility*). The bonus URL and the repository link need it.
+4. 🟡 **Upload the video** to YouTube as Public, with `demo-video.srt` as captions and `video-thumbnail.png` as the thumbnail. Put the link into `devpost-description.md` and the README.
+5. 🟡 **Fill in Devpost** from `submission/README.md` (field → file), choose Category 1, add the bonus URL, upload `cover.png` and the screenshots.
+6. 🟡 **Submit** before January 13, 2027, 04:00 JST.
+7. After judging (February 2027): delete the Lightsail resources (`docs/DEPLOYMENT.md`, "Stop paying for it") and the local GRID data (`docs/DATA_POLICY.md`).
+
+Optional: run one real Junie or Air task and log it in `submission/jetbrains/workflow-evidence.md`. Only claim it if it happened.

@@ -8,7 +8,9 @@ A coach draws the plan: each player's route, pace, holds and timing. Dry Run rep
 
 Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1 (VALORANT / Game Changers tactical scouting).
 
-![Guided stress test](docs/screenshots/07-guided-stress-test.png)
+![Stress-test result](submission/screenshots/03-stress-test-result.png)
+
+**Demo video (2:38):** [`submission/demo-video.mp4`](submission/demo-video.mp4) · captions [`demo-video.srt`](submission/demo-video.srt) · YouTube link added at submission.
 
 ## Why
 
@@ -38,8 +40,8 @@ Use **Density** to see where observed defenders clustered at the current second.
 
 | | |
 |---|---|
-| ![First screen](docs/screenshots/01-first-screen.png) | ![Evidence replay](docs/screenshots/03-evidence-replay.png) |
-| ![Drawing a plan](docs/screenshots/06-drawing-a-two-player-plan.png) | ![Warnings](docs/screenshots/05-patch-and-missing-data-warnings.png) |
+| ![Route planning](submission/screenshots/02-route-planning.png) | ![Evidence replay](submission/screenshots/05-evidence-explorer.png) |
+| ![Plan comparison](submission/screenshots/06-plan-comparison.png) | ![Patch and uncertainty](submission/screenshots/07-patch-and-uncertainty.png) |
 
 ## Does it work? (validation)
 
@@ -104,9 +106,22 @@ cd web && npx playwright install chromium && npx playwright test   # end-to-end 
 
 CI runs all of these, plus a data guard and dependency audits (`.github/workflows/ci.yml`).
 
-## Built with JetBrains
+## Built with JetBrains IntelliJ IDEA
 
-See [docs/JETBRAINS.md](docs/JETBRAINS.md).
+Dry Run was developed in **IntelliJ IDEA Ultimate 2026.3**. The repository is a ready IDEA project.
+
+- **Open:** *File → Open* the repository root. IDEA picks up the module (`.idea/dry-run.iml`) and **15 shared run configurations** (`.run/`).
+- **Set the interpreter:** create or select the root `.venv` (Python 3.13), then install the engine with `uv pip install -e 'engine[dev]' --python .venv/bin/python`. Node comes from the system; run `npm install` in `web/`.
+- **Run:** pick a configuration from the toolbar.
+  - **Web: dev server**, **Web: production build (synthetic only)** and **Web: build offline judge demo**.
+  - **Engine: tests (pytest)**, **Web: unit tests (Vitest)** and **Web: end-to-end tests (Playwright)**.
+  - **Web: debug in browser**.
+  - The data-pipeline and research configurations need the licensed data.
+
+How IDEA was used (test runners, the Python debugger, inspections, refactoring and the MCP server), with dates and results:
+- [`submission/jetbrains/`](submission/jetbrains/)
+- the step-by-step setup: [`idea-setup.md`](submission/jetbrains/idea-setup.md)
+- the AI-powered workflow story: [`submission/ai-workflow-case-study.md`](submission/ai-workflow-case-study.md)
 
 ## Documentation
 
@@ -115,7 +130,9 @@ See [docs/JETBRAINS.md](docs/JETBRAINS.md).
 - [Cloud9 self-scout insight](docs/INSIGHT_C9.md)
 - [Research scripts](research/README.md)
 - [Data policy (GRID licence)](docs/DATA_POLICY.md)
+- [Deployment (AWS Lightsail)](docs/DEPLOYMENT.md)
 - [Progress log](docs/PROGRESS.md)
+- [Devpost submission package](submission/README.md)
 
 ## Known limitations
 
@@ -132,7 +149,7 @@ MIT for the code. GRID data and anything derived from it are **not** covered and
 
 ## Judge materials
 
-[Watch the narrated demo](docs/submission/dry-run-demo.mp4) · [Captions](docs/submission/demo.srt) · [Research decisions](docs/RESEARCH.md) · [JetBrains workflow story](docs/submission/AI_WORKFLOW.md).
+[Live demo](https://dryrun.hayaix.tech) · [Demo video](submission/demo-video.mp4) · [Captions](submission/demo-video.srt) · [Methodology](submission/methodology.md) · [Technical highlights](submission/technical-highlights.md) · [Research decisions](docs/RESEARCH.md) · [AI-powered workflow story](submission/ai-workflow-case-study.md) · [Submission checklist](submission/submission-checklist.md).
 
 The Read panel exports the prepared plan's evidence summary as text. The missing-position check covers every eligible round, including unresolved positions. Local GRID briefs carry a restricted-use label.
 

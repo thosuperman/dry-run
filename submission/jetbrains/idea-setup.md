@@ -61,7 +61,7 @@ Use them for real and keep the evidence.
 | Profiler / CPU usage | Profile `dryrun packs` (the map-model fit is the slow part) | Profiler screenshot and the speed-up |
 | Local History / Git tool window | Review diffs before commits | Optional |
 | JetBrains AI Assistant (installed) | Explain or review code; generate test cases | Chat transcript screenshots |
-| **Junie** (install from Marketplace) | Delegate a scoped task with a test as acceptance. See `docs/JETBRAINS.md`. | `.junie/` folder, task log |
+| **Junie** (install from Marketplace) | Delegate a scoped task with a test as acceptance. See `submission/jetbrains/workflow-evidence.md`. | `.junie/` folder, task log |
 | **IDE MCP server** (installed) | **Settings → Tools → MCP Server** lets an external agent drive IDE actions such as run configurations and inspections | Settings screenshot, session log |
 
 ## 5. What to commit
@@ -77,5 +77,5 @@ Use them for real and keep the evidence.
 ## 6. What only the project owner can do
 
 - Open the project in IDEA and confirm the run configurations work on your machine. The installed IDE is IntelliJ IDEA Ultimate 2026.3, with the JavaScript, Node.js, Vite and Python plugins, the AI Assistant, the MCP server, and the bundled JetBrains Air plugin. Junie is not installed. The configurations have not been opened in the IDE yet.
-- Do the real IDE work in section 4, take the screenshots, and fill in `docs/JETBRAINS.md`.
+- Do the real IDE work in section 4, take the screenshots, and fill in `submission/jetbrains/workflow-evidence.md`.
 - Install Junie and/or Air if you want them in the bonus story. Only claim the tools you actually used.

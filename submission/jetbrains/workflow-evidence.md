@@ -25,7 +25,7 @@ On 2026-11-21 the project was opened in IDEA, and its built-in **MCP server** wa
 
 ## Still to do (owner)
 
-- [ ] Screenshots: the run-configuration list, a green test tree, a paused debugger frame and the inspection results. Store them in `docs/screenshots/jetbrains/`.
+- [ ] Screenshots: the run-configuration list, a green test tree, a paused debugger frame and the inspection results. Store them in `submission/jetbrains/screenshots/` (see `submission/jetbrains/README.md` for the exact list).
 - [ ] Optional: install Junie and give it one scoped task with an objective check (suggestions below). Log the result here.
 - [ ] Optional: run one JetBrains Air session for the bonus story. Log it here.
 
@@ -67,3 +67,20 @@ After the UI redesign, the fixes from the review (commit `4734af9` and follow-up
 - `execute_run_configuration` **Engine: tests (pytest)**: 11 finished, 0 failed, exit code 0.
 - `execute_run_configuration` **Web: build offline judge demo**: exit code 0; produced `web/dist/dry-run.html`.
 - `get_file_problems` (all severities): no errors in `main.ts`, `area.ts`, `camera.ts`, `feed.py`, `cli.py`, `storage.py` or `portable.py`. `main.ts` had 13 warnings. One, a redundant condition in the self-scout list, was fixed. The other 12 are not defects: 8 come from the duplicated-jQuery-selector inspection reading the app's own `$()` helper, 3 from the CSS inspection not recognising inline `width`/`left` styles in template strings, and 1 is the deliberate local `throw` noted above.
+
+## Final IDE session before submission (2026-11-22)
+
+All of these ran inside IntelliJ IDEA 2026.3 through its MCP server, on the code as committed that day.
+
+| Action | IDE tool | Result |
+|---|---|---|
+| **Web: production build (synthetic only)** | `execute_run_configuration` | exit 0; `tsc` and Vite build clean |
+| **Web: end-to-end tests (Playwright)** | `execute_run_configuration` | exit 0; 22 passed, 3 on-demand capture jobs skipped. A first attempt collided on port 4174 with a web server left over from a failed "All tests" launch; re-run alone, it passed |
+| **Engine: tests (pytest)** | `execute_run_configuration` | exit 0; 12 passed, including the new restarted-feed test |
+| **Web: unit tests (Vitest)** | `execute_run_configuration` | 16 finished, 0 failed in the IDE test tree. The IDE runner keeps its process alive after the run, so the call itself timed out |
+| **Engine: build synthetic demo packs** | `execute_run_configuration` | exit 0; the regenerated packs are byte-identical to the committed ones, so the demo data is deterministic |
+| **Web: dev server (synthetic + local packs)** | `execute_run_configuration` | served the app on port 5174 with local packs, as intended for development only |
+| **All tests** (compound) | `execute_run_configuration` | could not be launched through MCP ("process has failed to start"); its three member configurations each pass on their own |
+| Debug `test_restarted_feed_keeps_only_the_last_transmission` with a breakpoint on the restart branch of `engine/dryrun/feed.py` | `xdebug_set_breakpoints`, `xdebug_start_debugger_session`, `xdebug_control_session` | paused at line 3 of the test feed with `sequence = 1`, `previous = 2` and `transmission` holding the aborted session; test passed; breakpoint removed |
+| Inspections on `feed.py` and `main.ts` | `get_file_problems` | `feed.py` clean; `main.ts` 12 warnings, 8 of them from the duplicated-jQuery-selector inspection misreading the `$()` helper |
+| Rename `$` → `byId` in `main.ts` | `rename_refactoring` | 79 lines updated by the IDE; `main.ts` down to 4 warnings, none of them defects; typecheck, 16 unit and 22 end-to-end tests pass (commit `ba4edef`) |

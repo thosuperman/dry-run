@@ -1,15 +1,18 @@
 # Devpost submission text: Dry Run
 
+Copy each section into the matching Devpost field. Every figure here is traceable to `docs/VALIDATION_REPORT.md` or `docs/INSIGHT_C9.md`.
+
 **Project name:** Dry Run
 
-**Tagline:** Rehearse your VALORANT execute against the opponent's real defensive rounds — before match day.
+**Tagline:** Stress-test your VALORANT strategy before match day: replay the plan against the opponent's real defensive rounds.
 
 **Category:** 1 — VALORANT / Game Changers: Tactical Scouting, Utility Placement & Operator Profiler (own pro-tier scouting innovation)
 
 **Links**
-- Repository: https://github.com/thosuperman/dry-run (enable public access at release)
-- Live demo: https://dryrun.hayaix.tech (synthetic data, no sign-in)
-- Video: *(fill in after upload)*
+- Live demo: https://dryrun.hayaix.tech (synthetic data, no sign-in, works on desktop and mobile)
+- Repository: https://github.com/thosuperman/dry-run
+- Video: *(YouTube link after upload)*
+- AI-powered workflow story (bonus): https://github.com/thosuperman/dry-run/blob/main/submission/ai-workflow-case-study.md
 
 ---
 
@@ -53,7 +56,7 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
 
 - **Engine (Python):**
   - Streams the official GRID feeds into per-round tracks of all ten players.
-  - Learns a map-wide sightline graph from about 450,000 real damage and kill lines. A cell pair counts as "established" once it has been fought across at least K times. K is chosen on a held-out slice.
+  - Learns a map-wide sightline graph from real gunfire lines (ability damage and spawn wallbangs in the first two seconds are excluded). A cell pair counts as "established" once it has been fought across at least K times. K is chosen on a held-out slice.
   - Packages each opponent's latest 60 defensive rounds into a compact pack.
 - **Web app (TypeScript, Vite, Canvas):**
   - Recomputes the full exposure model in the browser on every edit, in milliseconds.
@@ -66,7 +69,13 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
   - A public synthetic demo: invented map and teams, with true line of sight.
   - A local GRID mode.
   - Restricted data is blocked from git by a pre-commit hook and CI, and from production builds by a build step and an end-to-end test.
-- **JetBrains:** developed in IntelliJ IDEA Ultimate 2026.3. 15 shared run configurations (dev server, browser debugging, Vitest, pytest, Playwright, the offline judge build, the data pipeline and the research scripts). IDEA's test runners, Python debugger and code inspections were used on the project, partly driven through the IDE's built-in MCP server. Its Vitest runner exposed a test-scoping bug that had slipped past the command line, and its inspections led to 45 fixes. Details: `docs/JETBRAINS.md`.
+- **Deployment:** the synthetic build is served by nginx on AWS Lightsail with HTTPS, a health check and atomic releases with rollback (`docs/DEPLOYMENT.md`).
+- **JetBrains tooling:** built in IntelliJ IDEA Ultimate 2026.3, with 15 shared run configurations (dev server, browser debugging, Vitest, pytest, Playwright, the production and offline judge builds, the data pipeline and the research scripts).
+  - IDEA's test runners, Python debugger, inspections, rename refactoring and VCS integration were used, much of it driven through the IDE's built-in MCP server by an AI coding agent working under review.
+  - The IDE's Vitest run exposed a test-scoping bug that the command line had hidden.
+  - Inspections led to 45 fixes in the first pass. A later rename refactoring removed 8 false warnings.
+  - A debugger session confirmed that an unobserved defender is never treated as safe; another walked through a feed restart in the parser.
+  - Details and evidence: `submission/jetbrains/`.
 
 ## Challenges we ran into
 
@@ -77,6 +86,8 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
 - **No map geometry.** Sightlines had to be learned from where fights actually happened.
   - With too low a threshold the model fired at round start. The threshold is now tuned on held-out data.
   - Ability damage (mollies, darts) travels over walls, so it created sightlines that do not exist. Sightlines are now learned from gunfire only, and in self-scout the graph excludes our own series so a round is never judged with its own fights.
+- **The data had a trap of its own.** Two of the 857 feeds contain an aborted session two days before the real match, with sequence numbers restarting at 1. Stricter feed validation exposed it.
+  - The extractor now keeps only the final transmission. We re-ran the full benchmark: the log-loss difference was unchanged at four decimals, and the Cloud9 analysis came out identical.
 
 ## A data-backed insight for Cloud9
 
@@ -91,7 +102,7 @@ The analysis replays Cloud9's real attack rounds against each opponent's earlier
 
 - A consistent out-of-sample improvement on 13 of 14 map-folds: +1.3% log-loss (CI 1.2–1.5%) over the opponent's own timing, and +0.4% over proximity alone.
 - The riskiest 10% of seconds see first contact 1.88× as often as average.
-- When fixing a real bug made our numbers slightly worse, we shipped the fix and published both.
+- When fixing a real bug made our numbers slightly worse, we shipped the fix and published both. When we found duplicated rounds in two feeds, we re-ran everything and published the comparison.
 - Every number in the UI is traceable to specific rounds.
 - An end-to-end test suite runs in a real browser, plus a build that cannot ship restricted data.
 
@@ -110,7 +121,7 @@ The analysis replays Cloud9's real attack rounds against each opponent's earlier
 
 ## Built with
 
-Python, NumPy, zstandard, TypeScript, Vite, Canvas 2D, Vitest, Playwright, GitHub Actions, GRID esports data (local mode), JetBrains IntelliJ IDEA (run configurations, test runners, debugger, inspections, MCP server).
+Python, NumPy, zstandard, TypeScript, Vite, Canvas 2D, Vitest, Playwright, GitHub Actions, nginx, AWS Lightsail, Let's Encrypt, GRID esports data (local mode), JetBrains IntelliJ IDEA (run configurations, test runners, debugger, inspections, refactoring, MCP server).
 
 ## Methodology (short)
 
@@ -120,12 +131,12 @@ Claim tested: historical encounter risk along a coach-drawn route.
 2. **Target:** first cross-team damage in the next second.
 3. **Inputs:** the route positions at that second, and the opponent's earlier rounds on that map, each used only before its own first contact.
 4. **Models:** all share the same logistic calibration. The full model adds the share of observed historical rounds in which the route point was exposed.
-5. **Results:** see the Accomplishments section and `docs/VALIDATION_REPORT.md`.
+5. **Results:** see the Accomplishments section, `submission/methodology.md` and `docs/VALIDATION_REPORT.md`.
 6. **Not claimed:** round outcomes, counterfactual defender reactions, exact contact times.
 
 ## Demo instructions
 
-1. Open the app and choose **Guided demo**. It loads a synthetic opponent and a prepared plan.
+1. Open https://dryrun.hayaix.tech and choose **Guided demo**. It loads a synthetic opponent and a prepared plan.
 2. Choose **Run stress test** and **Inspect evidence** to replay a supporting round.
 3. Choose **Compare openings**, then **Replay disagreement** to see a round where the two plans differed.
 4. Click **New** and draw your own route; add players with **+ Player**.
