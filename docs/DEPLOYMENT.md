@@ -18,6 +18,17 @@ The public demo is the **static synthetic build** of the web app served by nginx
 
 Measured on 2026-11-22 after deployment: about 310 MB of 909 MB RAM in use, swap unused, first page load about 0.7 s from Tokyo.
 
+## Judges-only real-data area
+
+`https://dryrun.hayaix.tech/judges/` serves the same build plus GRID-derived packs (Cloud9 GC's 2026 opponents and Cloud9's 2025 opponents), behind HTTP basic auth.
+
+- **Why behind a login:** the GRID licence allows showing outputs to judges and organizers (§4(b)). The organizers have since said in Discord that live demos may serve derived statistics and per-event data, so the login is a deliberate extra margin, not a requirement.
+- **Where the packs live:** only in `/srv/dryrun/local` on the server (group `www-data`, mode 0640), never in git and never in the public build.
+- **Credentials:** kept on the owner's machine in `~/.config/dryrun/judges-credentials.txt` (mode 600). They go in the Devpost testing instructions.
+- **Publish or refresh packs:** `deploy/deploy-judges.sh`. It updates the nginx config, uploads `web/public/packs/local/*.json`, and checks for 401 without credentials, 200 with them, and 404 on the public path.
+- **Rotate the password:** `DRYRUN_JUDGES_USER=judges DRYRUN_JUDGES_PASSWORD=… deploy/deploy-judges.sh --password`.
+- **Responses** carry `X-Robots-Tag: noindex, nofollow`. `LIVE=1 npx playwright test e2e/live.spec.ts` checks the access control.
+
 ## Security
 
 - **Network:** the Lightsail firewall and UFW both allow only 22, 80 and 443. Port 80 only serves the ACME challenge and redirects to HTTPS.

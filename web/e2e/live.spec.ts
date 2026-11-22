@@ -45,3 +45,12 @@ test('live demo: choose opponent, draw, stress-test, inspect evidence, revise an
   expect((await page.request.get('/packs/local/index.json')).status()).toBe(404);
   expect(problems).toEqual([]);
 });
+
+test('judges-only real-data area refuses requests without credentials and stays out of search', async ({ request }) => {
+  for (const path of ['/judges/', '/judges/packs/local/index.json']) {
+    const r = await request.get(path);
+    expect(r.status()).toBe(401);
+    expect(r.headers()['x-robots-tag']).toContain('noindex');
+  }
+  expect((await request.get('/packs/local/index.json')).status()).toBe(404);
+});
