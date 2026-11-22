@@ -12,6 +12,14 @@ Before a match, a coach has one or two attack plans and limited time. Checking w
 - **Limitation:** positions refresh only when something happens. About half of all defender-seconds have no fresh position, mostly during quiet holds. Missingness is therefore not random, and Dry Run never treats a missing defender as safe.
 - **Licence:** the data is used locally during the hackathon only. Nothing derived from it is committed or served publicly. The public demo runs on invented synthetic rounds with a true line-of-sight model.
 
+## Scouting: what their defence did (counts, not predictions)
+
+For the selected opponent and map, every defensive round in view contributes:
+
+- **Operator:** whether a defender had an Operator in the full state at the end of the buy phase, at a plant or at round end (GRID inventories). Holding is taken to run from the buy until that player's death or the round's end; this is an inference between full states. The profile reports rounds with an Operator out of rounds in view, holders by player and agent, holders' observed positions per time window (0–20 s, 20–40 s, 40 s+) and Operator kills.
+- **Utility:** every ability cast from the official supplement: caster position and aim at the moment of the cast, ability, player and agent. Casts are grouped into spots about 5 m across, per ability. Each spot reports the number of **distinct rounds** it was used in, out of the rounds in view, plus the usual player and the median time. Placeable traps and cameras come first, as the Category 1 brief asks. No feed records landing spots, so these are cast spots.
+- **Plan versus habits:** for a drawn plan, Dry Run counts the rounds where it crossed an Operator holder's established line, or came within 8 m of one, while they held it, and the rounds where it passed within 5 m of a trap or camera already placed.
+
 ## The exposure rule
 
 For every second of the drawn route (positions follow each player's waypoints, pace, start delay and holds), each historical round is classified:

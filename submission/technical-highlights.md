@@ -8,6 +8,13 @@ Each point links to where it can be checked.
 - A parity test compares them second by second on a fixture (`web/src/model.test.ts`, `web/src/__fixtures__/parity.json`). The browser therefore shows the model that was validated, not an approximation.
 - Every edit (dragging a waypoint, changing pace, adding a hold) re-evaluates up to five routes against every historical round, in the browser and with no server involved. Drag updates are batched to one recomputation per animation frame.
 
+## Scouting built on authoritative fields
+
+- **Operator possession** comes from inventories in GRID's full states, recorded from the buy-end snapshot. A regression test pins this: an Operator bought in the buy phase must appear at 0:00 (`engine/tests/test_cache.py`). The test was confirmed to fail on the earlier extractor, which first saw buys at plants or round ends.
+- **Utility** joins 99.3% of ability casts to the official supplement for the precise caster position and aim (`engine/dryrun/feed.py`).
+- **Scouting logic** lives in `web/src/scout.ts`, with unit tests for round counting, spot grouping, time windows and the plan-versus-habits check (`web/src/scout.test.ts`).
+- **Series that GRID marks invalid** (39, none involving Cloud9 teams) are excluded from packs and from the benchmark, as the organizers advise. The validation headline holds: +1.3%, 13 of 14 map-folds.
+
 ## Missing data handled as a first-class case
 
 - GRID positions refresh only on events, so about half of defender-seconds are unobserved.

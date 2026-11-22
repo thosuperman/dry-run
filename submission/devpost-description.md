@@ -10,6 +10,7 @@ Copy each section into the matching Devpost field. Every figure here is traceabl
 
 **Links**
 - Live demo: https://dryrun.hayaix.tech (synthetic data, no sign-in, works on desktop and mobile)
+- Real GRID data for judges: https://dryrun.hayaix.tech/judges/ (login in the testing instructions): Cloud9 GC's 2026 opponents and Cloud9's 2025 opponents
 - Repository: https://github.com/thosuperman/dry-run
 - Video: *(YouTube link after upload)*
 - AI-powered workflow story (bonus): https://github.com/thosuperman/dry-run/blob/main/submission/ai-workflow-case-study.md
@@ -30,10 +31,15 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
 
 ## What it does
 
+- **Opponent scouting, with counts.** Pick an opponent and map, and see what their defence actually did:
+  - **Operator profile:** how often they had an Operator ("15 of 44 rounds"), who held it and on which agent, where holders stood in the first 20 seconds, 20–40 seconds or later, and their Operator kills.
+  - **Utility spots:** placeable traps and cameras first, then smokes, recon and flashes. Each is grouped into spots with "N of M rounds", the usual player and agent, and the median timing.
+  - Every number shows its denominator and date range, and opens onto the rounds behind it.
 - **Tactical workspace.**
   - Floor plans are reconstructed from where pros actually stood, so no game art is used.
   - Up to five player routes with pace, start delay and holds. Zoom, pan and expand the map. Toggle observed defender density and inspect encounter links.
   - Drag, delete, undo/redo, keyboard shortcuts, and named plans saved per opponent.
+- **Plan versus their habits.** The stress test leads with two checks against the scouted tendencies: whether the plan crosses an Operator holder's line or comes within 8 m of one ("in X of the N rounds where they had an Operator"), and whether it passes within 5 m of a trap or camera they had already placed.
 - **Risk read.**
   - The route is coloured second by second by the share of the opponent's rounds in which a defender was within 8 m, or stood where fights on that map are repeatedly fought from with a line to that spot.
   - The read shows a Wilson interval for classifiable rounds and a separate range across eligible rounds with missing positions.
@@ -118,6 +124,15 @@ The analysis replays Cloud9's real attack rounds against each opponent's earlier
 - Utility-aware sightlines once landing data exists.
 - Self-scouting mode: test the opponent's likely executes against C9's own defensive rounds.
 - Evaluate the exported preparation brief in a timed session with a coach.
+
+## What the GRID data can and cannot tell us
+
+We audited the official dataset against real records (`docs/DATASET_AUDIT.md`):
+
+- Every event carries all ten players' positions, but a position only changes when an event touches that player. About half of all defender-seconds are therefore unobserved, and Dry Run treats them as unknown, never as safe.
+- Inventories are only complete at the buy, at plants and at round end. That makes "who bought an Operator" authoritative; holding in between is inferred until death or round end.
+- Utility comes from the official ability supplement: 1.5 million casts with caster position and aim. No feed records where utility lands, so spots are cast spots, labelled as such.
+- The dataset has VCT Americas only for 2025 (it ends on 2025-08-31). The Cloud9 story is therefore Cloud9 GC's 2026 season.
 
 ## Built with
 

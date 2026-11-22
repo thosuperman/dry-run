@@ -26,6 +26,12 @@ Open the synthetic workspace and select **Guided demo**. Run the prepared openin
 
 Use **Density** to see where observed defenders clustered at the current second. Use **Links** to show which sampled engagement line or proximity triggered exposure in a replay. Zoom with the map controls, pan with Shift-drag and press **Expand** for a full-window map.
 
+## Scout first, then stress-test
+
+- **Scout:** for a real opponent and map, see how often they had an Operator, who held it and where, and their placeable-utility spots, each with "N of M rounds" and the rounds behind it.
+- **Stress-test:** draw your execute and check it against those habits (Operator lines crossed, placed traps passed) and against every recorded defensive position.
+- **Real data:** Cloud9 GC's 2026 opponents and Cloud9's 2025 opponents are in the judges' mode at `/judges/` (login in the Devpost testing instructions). The public demo uses synthetic data. What the GRID data does and does not contain: [docs/DATASET_AUDIT.md](docs/DATASET_AUDIT.md).
+
 ## Features
 
 | | |
@@ -130,6 +136,8 @@ How IDEA was used (test runners, the Python debugger, inspections, refactoring a
 - [Cloud9 self-scout insight](docs/INSIGHT_C9.md)
 - [Research scripts](research/README.md)
 - [Data policy (GRID licence)](docs/DATA_POLICY.md)
+- [GRID dataset audit](docs/DATASET_AUDIT.md)
+- [Product audit and decision](docs/PRODUCT_AUDIT.md)
 - [Deployment (AWS Lightsail)](docs/DEPLOYMENT.md)
 - [Progress log](docs/PROGRESS.md)
 - [Devpost submission package](submission/README.md)
