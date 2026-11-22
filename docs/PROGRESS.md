@@ -1,32 +1,22 @@
 # Progress
 
-## 2026-11-22 (afternoon): pivot in progress, paused here — RESUME HERE
+## 2026-11-22 (evening): pivot complete — CURRENT STATE
 
-**Decision (approved by the owner):** pivot to "Scout, then stress-test" and a judges-only real-data mode. See `docs/PRODUCT_AUDIT.md`.
-
-**Done**
-
-- **Engine:** casts are joined to the ability supplement, with Operator windows, Operator kills, plant position and loadout. Packs v2 carry `util` / `op` / `opk` / `buy` / `plant_xy` and player names. Round-cache key v3. Commit `720b619`.
-- **Web:** Scout tab (now the default) with the Operator profile, utility spots ("N of M rounds") and map layers, plus a tendency card on the Stress test tab (renamed from Read). `web/src/scout.ts` has unit tests. 21 Vitest and 24 Playwright tests pass.
-- **Synthetic packs:** invented utility and Operator layers come from a separate random stream; earlier numbers are unchanged.
-- **Public site:** redeployed with the new UI (release `20261122T024655Z-720b619`).
-- **Judges' area:** live at https://dryrun.hayaix.tech/judges/ behind basic auth.
-  - Verified: 401 without credentials, `noindex`, and the public `/packs/local/` path returns 404.
-  - Credentials: `~/.config/dryrun/judges-credentials.txt` (local only, mode 600).
-  - **No packs have been uploaded yet.**
-- **Real data:** re-extracted into `../.dryrun-cache-v3` (857 series, 2026-11-22 11:54).
-
-**Running when paused:** the local pack rebuild from cache v3, logged to `../gate/out/rebuild_packs_v3.log`. It builds Cloud9 GC's 9 opponents and Cloud9's 6, then own rounds for both.
-
-**Next steps**
-
-1. Check that the log ends with "== done". If not, rerun the command recorded in the log header: `packs` for "Cloud9 GC" (`--max-opponents 9`) and for Cloud9 (6), then `own` for both, all with `--cache ../.dryrun-cache-v3`.
-2. Sanity-check the real Scout numbers. SwimTrek Blue's Operator share should be close to the 37% measured in the audit.
-3. Upload the packs with `deploy/deploy-judges.sh`. Its `--password` mode is interactive; the password is already installed. Then verify `/judges/` in a browser with the credentials.
-4. Fix `deploy/deploy-judges.sh --password` so it can run non-interactively, or document how it is used.
-5. Wording pass for coaches: lead with tendencies and move the model statistics into a details panel. Optional: plant zones and spawns derived from the data.
-6. Re-capture the screenshots and the video around the real Cloud9 GC vs SwimTrek Blue scouting flow (§4(b) allows this in demos). Update the Devpost text, methodology, case study, checklist and `docs/DEPLOYMENT.md` (judges' area). Add a live e2e check that `/judges/` returns 401 without credentials.
-7. Owner: confirm judges-only hosting with the organizers on Discord. Add the credentials to the Devpost testing instructions.
+- **Live:**
+  - Public synthetic site: https://dryrun.hayaix.tech.
+  - Judges-only real-data mode: https://dryrun.hayaix.tech/judges/, with 20 real packs (Cloud9 GC's 9 opponents, Cloud9's 6). Verified in Chromium with credentials. Access control is checked by `LIVE=1 npx playwright test e2e/live.spec.ts`.
+- **Data fixes, each with a regression test:**
+  - Operator buys are recorded from the buy-end full state; holding runs until death or round end.
+  - GRID's 39 invalid series are excluded from packs and the benchmark.
+  - Starter repo pulled (organizers' partial-state and session update).
+  - Audit: `docs/DATASET_AUDIT.md`.
+- **Validation (valid series only):** +1.3% (CI 1.1–1.5%), 13 of 14 map-folds, 409 series.
+- **Real-data media:**
+  - `submission/demo-video.mp4` (2:54), Cloud9 GC vs SwimTrek Blue on Lotus, rebuilt by `bash tools/video/make-real.sh`.
+  - `submission/screenshots/real-*.png`, captured by `REAL_SHOTS=1 npx playwright test e2e/screenshots-real.spec.ts`.
+  - Owner decision: these outputs are committed to the repo; remove them if you prefer them only on Devpost and YouTube.
+- **Tests:** 15 pytest, 21 Vitest, 24 Playwright, 2 live checks.
+- **Owner steps:** in `submission/submission-checklist.md`. IDE screenshots, AI-tool settings, repo public, judges' credentials in the testing instructions, YouTube upload, Devpost submit.
 
 ## 2026-11-22 (day): submission package complete (before the pivot)
 
