@@ -1,6 +1,6 @@
 # Demo video: script and production notes
 
-**File:** `submission/demo-video.mp4`. 2:54, 1920×1080, 30 fps, H.264 with AAC narration. A soft English subtitle track is embedded, and the same captions are burned into a band under the picture. `submission/demo-video.srt` is for upload to YouTube.
+**File for YouTube:** `../submission-real/demo-video.mp4`, kept outside the repo because real-data media go to Devpost and YouTube only. The repo's `submission/demo-video.mp4` is the earlier synthetic-data cut (2:38). Real cut: 2:54, 1920×1080, 30 fps, H.264 with AAC narration. A soft English subtitle track is embedded, and the same captions are burned into a band under the picture. `submission/demo-video.srt` is for upload to YouTube.
 
 **Footage:** the real application running on **real GRID data**: Cloud9 GC's playoff opponent SwimTrek Blue on Lotus, Game Changers NA 2026, recorded frame by frame from Chromium.
 - **Licence:** GRID's licence §4(b) allows showing outputs in hackathon demos and the submission, and the organizers confirmed derived and per-event data may be shown.
@@ -8,7 +8,7 @@
 - **Wrapper:** captions, title cards, zooms and a click indicator come from a wrapper page around the unmodified app (`tools/video/director.html`).
 - **No third-party material:** no match footage, Riot art, logos or music. Narration is the macOS "Samantha" voice.
 
-**Rebuild:** `bash tools/video/make-real.sh`, which needs the local GRID packs. `bash tools/video/make.sh` renders the earlier synthetic-data cut instead.
+**Rebuild:** `bash tools/video/make-real.sh`, which needs the local GRID packs and writes to `../submission-real/`. `bash tools/video/make.sh` renders the earlier synthetic-data cut instead.
 
 **Accuracy:** the Operator numbers in the narration are read from the pack at build time. Every other number is on screen at that moment, or in `docs/VALIDATION_REPORT.md` and `docs/DATASET_AUDIT.md`.
 
@@ -28,6 +28,6 @@
 
 ## Upload checklist (owner)
 
-1. Upload `demo-video.mp4` to YouTube as **Public**. Title: "Dry Run: scout their defence, stress-test your plan (Cloud9 × JetBrains hackathon 2026)".
-2. Add `demo-video.srt` as English subtitles, and use `video-thumbnail.png` as the thumbnail.
+1. Upload `../submission-real/demo-video.mp4` to YouTube as **Public**. Title: "Dry Run: scout their defence, stress-test your plan (Cloud9 × JetBrains hackathon 2026)".
+2. Add `../submission-real/demo-video.srt` as English subtitles, and use `../submission-real/video-thumbnail.png` as the thumbnail.
 3. Paste the link into the Devpost form and into `submission/devpost-description.md`.

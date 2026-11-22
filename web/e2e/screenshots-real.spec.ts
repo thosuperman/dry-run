@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 const CREDS = `${process.env.HOME}/.config/dryrun/judges-credentials.txt`;
 const creds = existsSync(CREDS)
   ? Object.fromEntries(readFileSync(CREDS, 'utf8').trim().split('\n').map(l => l.split('=') as [string, string])) : {};
-const OUT = '../submission/screenshots';
+const OUT = '../../submission-real/screenshots';   // outside the repo: real-data media go to Devpost only
 test.skip(!process.env.REAL_SHOTS || !creds.user, 'real-data screenshots only on demand, with judges credentials');
 test.use({
   baseURL: 'https://dryrun.hayaix.tech', viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1,

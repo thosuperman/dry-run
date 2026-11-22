@@ -29,3 +29,7 @@ web/playwright-report/
 .idea/copilot*
 research-out/
 .idea/misc.xml
+
+# Real-data media (GRID-derived outputs) are uploaded to Devpost/YouTube only, never committed
+submission/screenshots/real-*
+tools/video/script-real.json

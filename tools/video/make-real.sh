@@ -1,7 +1,8 @@
 #!/bin/bash
 # Rebuild submission/demo-video.mp4 from the REAL data flow (Cloud9 GC vs SwimTrek Blue on Lotus).
 # Needs the local GRID packs (web/public/packs/local) and macOS `say`. The packs are served only by the local
-# dev server during capture; the video shows outputs, as GRID licence §4(b) allows. Nothing is committed.
+# dev server during capture; the video shows outputs, as GRID licence §4(b) allows. Output goes OUTSIDE the repo
+# (../submission-real/): real-data media are uploaded to Devpost and YouTube only, never committed.
 #   bash tools/video/make-real.sh [WORK_DIR]
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -20,11 +21,13 @@ facts = dict(op=sum(1 for r in hist if r.get('op')), n=len(hist), holder=name, a
 d = json.load(open(f'{root}/tools/video/script-real.template.json'))
 for s in d['scenes']:
     s['text'] = s['text'].format(**facts)
-json.dump(d, open(f'{root}/tools/video/script-real.json', 'w'), indent=1)
+json.dump(d, open(f'{work}/script-real.json', 'w'), indent=1)
 print('narration facts:', facts)
 for s in d['scenes']:
     subprocess.run(['say', '-v', d['voice'], '-r', str(d['rate']), '-o', f"{work}/tts/{s['id']}.aiff", s['text']], check=True)
 PY
 rm -rf "$WORK/cap"
-VIDEO_SCRIPT=tools/video/script-real.json node "$ROOT/tools/video/capture-real.mjs" "$WORK/cap" "$WORK/tts"
-python3 "$ROOT/tools/video/assemble.py" "$WORK/cap" "$WORK/tts" "$ROOT/submission/demo-video.mp4"
+OUT=$(cd "$ROOT/.." && pwd)/submission-real; mkdir -p "$OUT"
+VIDEO_SCRIPT="$WORK/script-real.json" node "$ROOT/tools/video/capture-real.mjs" "$WORK/cap" "$WORK/tts"
+python3 "$ROOT/tools/video/assemble.py" "$WORK/cap" "$WORK/tts" "$OUT/demo-video.mp4"
+echo "real-data video: $OUT/demo-video.mp4 (not in the repo)"

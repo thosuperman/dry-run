@@ -11,7 +11,7 @@ const ROOT = new URL('../../', import.meta.url).pathname;
 const require = createRequire(join(ROOT, 'web/package.json'));
 const { chromium } = require('@playwright/test');
 const [OUT, TTS] = process.argv.slice(2);
-const script = JSON.parse(readFileSync(join(ROOT, process.env.VIDEO_SCRIPT || 'tools/video/script-real.json'), 'utf8'));
+const script = JSON.parse(readFileSync(process.env.VIDEO_SCRIPT, 'utf8'));   // written by make-real.sh outside the repo
 const AUDIO_DELAY = 0.5;                                     // narration starts this long after each scene cut
 const LENGTH = { hook: 10, intro: 17, operator: 21, utility: 17, build: 17, stress: 19, evidence: 15, compare: 15, results: 19, jetbrains: 14, close: 9 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));

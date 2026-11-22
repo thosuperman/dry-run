@@ -11,10 +11,11 @@
   - Starter repo pulled (organizers' partial-state and session update).
   - Audit: `docs/DATASET_AUDIT.md`.
 - **Validation (valid series only):** +1.3% (CI 1.1–1.5%), 13 of 14 map-folds, 409 series.
-- **Real-data media:**
-  - `submission/demo-video.mp4` (2:54), Cloud9 GC vs SwimTrek Blue on Lotus, rebuilt by `bash tools/video/make-real.sh`.
-  - `submission/screenshots/real-*.png`, captured by `REAL_SHOTS=1 npx playwright test e2e/screenshots-real.spec.ts`.
-  - Owner decision: these outputs are committed to the repo; remove them if you prefer them only on Devpost and YouTube.
+- **Real-data media (owner decision: Devpost and YouTube only, never in the repo):**
+  - Kept in `../submission-real/` (outside git): `demo-video.mp4` (2:54, Cloud9 GC vs SwimTrek Blue on Lotus), `.srt`, cover, thumbnail and `screenshots/real-01..05`.
+  - Rebuild with `bash tools/video/make-real.sh` and `REAL_SHOTS=1 npx playwright test e2e/screenshots-real.spec.ts`; both write there, and `.gitignore` covers the patterns.
+  - The repo keeps the synthetic cut (2:38) and synthetic screenshots, cover and thumbnail.
+  - Commits `644e3d9` and `d5dc738` still contain the real media in history. Purge them before the repo goes public (needs a history rewrite and force-push).
 - **Tests:** 15 pytest, 21 Vitest, 24 Playwright, 2 live checks.
 - **Owner steps:** in `submission/submission-checklist.md`. IDE screenshots, AI-tool settings, repo public, judges' credentials in the testing instructions, YouTube upload, Devpost submit.
 
