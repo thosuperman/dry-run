@@ -158,3 +158,17 @@ Two of the 857 feeds (`2855006`, `2890336`, Game Changers LATAM, no Cloud9 team)
 Only two map-folds changed: F2 corrode (447 → 435 evaluated rounds) and F2 sunset (337 → 314). The headline log-loss difference is unchanged at four decimals, and the skill percentage moves across a rounding boundary. Every other figure in this report keeps its archived v3 value, which is the slightly more conservative one.
 
 The Cloud9 self-scout analysis (`research/insight_c9.py`, both the retrospective and the `--as-of` method) produced identical output on the corrected caches, because neither affected series involves a Cloud9 team.
+
+## Data hygiene re-run: GRID's invalid series excluded (2026-11-22)
+
+The organizers' starter update adds `session_valid` to `meta/games.csv`. GRID ends 39 VALORANT series with `valid: false`, including both two-session files; none involve a Cloud9 team. The benchmark (`research/bench.py`) and the pack builder now leave those games out. Re-run on the v3 round caches (39,721 usable rounds, 409 held-out series):
+
+| Comparison (all folds) | Before (435 series) | Invalid series excluded (409 series) |
+|---|---|---|
+| M vs B1 | +1.4% (1.2 – 1.5%) | **+1.3% (1.1 – 1.5%)**, log-loss difference −0.0028 |
+| M vs B2 | +0.4% (0.3 – 0.5%) | +0.4% (0.3 – 0.5%) |
+| M vs M_naive | +0.5% (0.4 – 0.6%) | +0.5% (0.4 – 0.6%) |
+| Top-10% lift | ×1.88 | ×1.86 (B1 ×1.25) |
+| Map-folds where M beats B1 | 13 of 14 | 13 of 14 |
+
+The headline figures used in the product and the submission (+1.3%, 13 of 14 map-folds) hold on the cleaned data. Outputs: `gate/out/bench_v4valid.txt`, `analyze_v4valid.txt` (local only).
