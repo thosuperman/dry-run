@@ -15,7 +15,8 @@
   - Kept in `../submission-real/` (outside git): `demo-video.mp4` (2:54, Cloud9 GC vs SwimTrek Blue on Lotus), `.srt`, cover, thumbnail and `screenshots/real-01..05`.
   - Rebuild with `bash tools/video/make-real.sh` and `REAL_SHOTS=1 npx playwright test e2e/screenshots-real.spec.ts`; both write there, and `.gitignore` covers the patterns.
   - The repo keeps the synthetic cut (2:38) and synthetic screenshots, cover and thumbnail.
-  - Commits `644e3d9` and `d5dc738` still contain the real media in history. Purge them before the repo goes public (needs a history rewrite and force-push).
+  - History purged (owner-approved rewrite, 2026-11-22): the four commits from the real screenshots onward were rebuilt without the real screenshots, real video, captions, cover, thumbnail or narration script. The final tree is unchanged, no real-media blob is reachable from `main`, and authors and dates are kept. A local-only backup branch `backup/pre-purge-1e8ffa2` still holds the old commits; it is never pushed and can be deleted after the submission.
+  - GitHub can keep unreferenced commits reachable by their old hash until it garbage-collects them. The repo was private with no forks or pull requests; if needed, GitHub Support can purge cached views before it goes public.
 - **Tests:** 15 pytest, 21 Vitest, 24 Playwright, 2 live checks.
 - **Owner steps:** in `submission/submission-checklist.md`. IDE screenshots, AI-tool settings, repo public, judges' credentials in the testing instructions, YouTube upload, Devpost submit.
 
