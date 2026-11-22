@@ -71,9 +71,37 @@ def _source(actor: dict, ty: str) -> str:
     return next(iter(wk), '').lower() if wk else ''
 
 
+def supplement(path: Path) -> dict[str, tuple]:
+    """Ability supplement for a feed, keyed by GRID event id: (ability, slot, x, y, aim_x, aim_y).
+
+    Uses the caster's interpolated position and aim at the moment of the cast, only for `ok` quality records.
+    Returns {} when the series has no supplement (the feed's own 2D position is then used)."""
+    sid = path.name.removeprefix('events_').removesuffix('_grid.jsonl.zst')
+    sup = path.parent.parent / 'val-ability-supplements' / f'{sid}.jsonl.zst'
+    if not sup.exists():
+        return {}
+    out = {}
+    with sup.open('rb') as fh, zstandard.ZstdDecompressor().stream_reader(fh) as reader:
+        for line in io.TextIOWrapper(reader, encoding='utf-8'):
+            d = json.loads(line)
+            ip = d.get('interpolated') or {}
+            if d.get('grid_event_id') and d.get('quality') == 'ok' and ip.get('position'):
+                v = ip.get('view') or {}
+                out[d['grid_event_id']] = (d.get('ability') or '', d.get('slot') or '', ip['position']['x'], ip['position']['y'],
+                                           v.get('x', 0.0), v.get('y', 0.0))
+    return out
+
+
+def _holds_operator(player: dict) -> bool:
+    return any(it.get('name') == 'Operator' for it in ((player.get('inventory') or {}).get('items') or []))
+
+
 def extract_rounds(path: Path) -> list[dict]:
-    """One record per completed round: sides, roster/agents, snapshots of all 10 positions, contacts, casts, plant."""
+    """One record per completed round: sides, roster/agents, snapshots of all 10 positions, contacts, ability casts
+    (with supplement position and aim where available), Operator holding windows, plant time and position, and
+    each team's loadout value at the end of the buy phase."""
     rounds: list[dict[str, Any]] = []; rolled: set = set()
+    sup = supplement(path)
     cur: dict[str, Any] | None = None; t0 = 0.0          # t0: start of the current round (freeze time ended)
     for env in envelopes(path):
         t = _ts(env['occurredAt'])
@@ -87,8 +115,12 @@ def extract_rounds(path: Path) -> list[dict]:
                 agents = {pl['id']: ((pl.get('character') or {}).get('name') or '') for tm in g['teams'] for pl in tm['players']}
                 seg = (g.get('segments') or [{}])[-1]
                 sides = {tm['id']: tm.get('side') for tm in seg.get('teams', [])} or {tm['id']: tm.get('side') for tm in g['teams']}
+                loadout: dict[str, int] = {}
+                for tm in g['teams']:
+                    loadout[tm['id']] = sum(int(pl.get('loadoutValue') or 0) for pl in tm['players'])
                 cur = dict(game=g['id'], map=g['map']['name'], round=len(g.get('segments') or []), start=t,
-                           sides=sides, teams=teams, agents=agents, samples=[], contacts=[], casts=[], plant=None, winner=None)
+                           sides=sides, teams=teams, agents=agents, samples=[], contacts=[], casts=[], plant=None, winner=None,
+                           plant_xy=None, op={}, loadout=loadout)
                 t0 = t
                 continue
             if cur is None:
@@ -98,6 +130,10 @@ def extract_rounds(path: Path) -> list[dict]:
                              for tm in g['teams'] for pl in tm['players'])
                 if not cur['samples'] or cur['samples'][-1][1] != snap:
                     cur['samples'].append((t - t0, snap))
+                for tm in g['teams']:
+                    for pl in tm['players']:
+                        if _holds_operator(pl):                      # [first, last] second it was seen in the inventory
+                            w = cur['op'].setdefault(pl['id'], [t - t0, t - t0]); w[1] = t - t0
             a, tg = e.get('actor') or {}, e.get('target') or {}
             if ty in ('player-damaged-player', 'player-killed-player'):
                 ap, tp = _pos(a.get('state')), _pos(tg.get('state'))
@@ -105,11 +141,16 @@ def extract_rounds(path: Path) -> list[dict]:
                 if ap and tp and at and tt and at != tt:
                     cur['contacts'].append((t - t0, ty[7:10], a['id'], tg['id'], ap['x'], ap['y'], tp['x'], tp['y'], _source(a, ty)))
             elif ty == 'player-used-ability':
-                ap = _pos(a.get('state'))
-                if ap:
-                    cur['casts'].append((t - t0, a.get('id'), e['id'], ap['x'], ap['y']))
+                ap, extra = _pos(a.get('state')), sup.get(e['id'])
+                ability = (tg.get('id') or (extra[0] if extra else '') or '').lower()
+                if extra:      # precise caster position and aim from the supplement
+                    cur['casts'].append((t - t0, a.get('id'), e['id'], extra[2], extra[3], ability, extra[1], extra[4], extra[5]))
+                elif ap:
+                    cur['casts'].append((t - t0, a.get('id'), e['id'], ap['x'], ap['y'], ability, '', 0.0, 0.0))
             elif ty == 'player-completed-plantBomb' and cur['plant'] is None:
                 cur['plant'] = t - t0
+                pp = _pos(a.get('state'))
+                cur['plant_xy'] = (pp['x'], pp['y']) if pp else None
             elif ty == 'team-won-round':
                 cur['winner'] = a.get('id')
             elif ty == 'game-ended-round':

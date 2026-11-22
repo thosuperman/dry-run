@@ -110,6 +110,23 @@ def route_causal(r: dict):
     return X, Y
 
 
+def scouting(r: dict, players: list[str], seconds: int = SECONDS) -> dict:
+    """Scouting layers for one round, indexed by the position of each player in `players`.
+
+    util: [t, k, ability, x, y, aim_x, aim_y] for every ability cast by those players before `seconds`
+          (cast position and aim, not the landing spot, which no feed records).
+    op:   [k, first, last] seconds in which the player's inventory showed an Operator.
+    opk:  [t, k, x, y, target_x, target_y] Operator kills by those players.
+    """
+    idx = {p: k for k, p in enumerate(players)}
+    util = [[round(c[0], 1), idx[c[1]], c[5], int(round(c[3])), int(round(c[4])), round(c[7], 2), round(c[8], 2)]
+            for c in r.get('casts', []) if c[1] in idx and len(c) >= 9 and c[0] < seconds and c[5]]
+    op = [[idx[p], round(w[0], 1), round(w[1], 1)] for p, w in (r.get('op') or {}).items() if p in idx]
+    opk = [[round(c[0], 1), idx[c[2]], int(round(c[4])), int(round(c[5])), int(round(c[6])), int(round(c[7]))]
+           for c in r['contacts'] if c[1] == 'kil' and c[8] == 'operator' and c[2] in idx and c[0] < seconds]
+    return dict(util=util, op=op, opk=opk)
+
+
 def team_pack(team_id: str, team_name: str, map_name: str, rounds: list[dict], mm: dict, labels: dict) -> dict:
     mine = sorted([r for r in rounds if r['def_team'] == team_id], key=lambda r: (r['date'], r['sid'], r['round']))[-HMAX:]
     hist = []
@@ -125,10 +142,14 @@ def team_pack(team_id: str, team_name: str, map_name: str, rounds: list[dict], m
             patch=r.get('patch', ''), event=labels['event'].get(r['sid'], ''), vs=opp[0] if opp else '',
             until=round(h['until'], 2), contact=(round(h['contact'], 2) if h['contact'] is not None else None),
             won=(r['winner'] == team_id), plant=(round(r['plant'], 1) if r['plant'] is not None else None),
-            defenders=[dict(agent=a, role=ROLE.get(a.lower(), 'other')) for a in agents],
-            x=xs.tolist(), y=ys.tolist(), obs=obs.tolist()))
+            defenders=[dict(agent=a, role=ROLE.get(a.lower(), 'other'), name=labels.get('players', {}).get(p, ''))
+                       for a, p in zip(agents, r['dfn'])],
+            x=xs.tolist(), y=ys.tolist(), obs=obs.tolist(),
+            buy=int((r.get('loadout') or {}).get(team_id, 0)),
+            plant_xy=([int(round(v)) for v in r['plant_xy']] if r.get('plant_xy') else None),
+            **scouting(r, r['dfn'])))
     hopp = model.opponent_hazard([model.history_arrays(r, r['dfn']) for r in mine], mm['h0']) if mine else mm['h0']
-    return dict(kind='pack', version=1, mode='grid-local',
+    return dict(kind='pack', version=2, mode='grid-local',
                 notice='Derived from licensed GRID hackathon data. Local use during the hackathon only. Do not share or commit.',
                 map=dict(name=map_name, cell=CELL, walk=mm['walk']),
                 vis=dict(K=mm['K'], pairs=mm['vis'].tolist()),

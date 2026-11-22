@@ -71,3 +71,16 @@ def test_sightlines_ignore_ability_damage_and_spawn_wallbangs():
     cnt = model.sightline_counts([r])
     key = int(pair_key(int(cell_id(0, 0)), int(cell_id(9000, 9000))))
     assert cnt[key] == 2   # the single vandal line, counted once per blur direction at the centre cell
+
+
+def test_scouting_layers_index_players_and_keep_only_operator_kills():
+    from dryrun.pack import scouting
+    r = dict(casts=[(3.2, 'p2', 'e1', 100.4, 200.6, 'trapwire', 'ABILITY_1', 0.5, -0.5),
+                    (4.0, 'zz', 'e2', 0, 0, 'smoke', 'ABILITY_2', 0, 0),                 # not one of our players
+                    (95.0, 'p1', 'e3', 0, 0, 'alarmbot', 'ABILITY_1', 0, 0)],            # beyond the window
+             op={'p1': [1.0, 30.5], 'zz': [2.0, 3.0]},
+             contacts=[(12.0, 'kil', 'p1', 'x', 10, 20, 30, 40, 'operator'), (13.0, 'kil', 'p2', 'x', 0, 0, 0, 0, 'vandal')])
+    s = scouting(r, ['p1', 'p2'], seconds=90)
+    assert s['util'] == [[3.2, 1, 'trapwire', 100, 201, 0.5, -0.5]]
+    assert s['op'] == [[0, 1.0, 30.5]]
+    assert s['opk'] == [[12.0, 0, 10, 20, 30, 40]]

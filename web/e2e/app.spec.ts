@@ -73,12 +73,13 @@ test('evidence round opens a replay; filters change the round count', async ({ p
   await expect(page.locator('#evSummary')).toContainText('Showing 30 of 48');
   await page.locator('#fRecency').selectOption('15');
   await page.locator('#fOutcome').selectOption('won');
-  await page.getByRole('tab', { name: 'Read' }).click();
+  await page.getByRole('tab', { name: 'Stress test' }).click();
   await expect(page.locator('#panel-read')).toContainText('Not enough history');     // abstains instead of guessing
 });
 
 test('patch freshness warning and filter', async ({ page }) => {
   await open(page);
+  await page.getByRole('tab', { name: 'Stress test' }).click();
   await expect(page.locator('#panel-read')).toContainText('predate patch S1.1');
   await page.getByText('Use only newer rounds').click();
   await expect(page.locator('#evSummary')).toContainText('Showing 18 of 48');
@@ -123,6 +124,7 @@ test('self-scout replays our past rounds and loads one as an editable plan', asy
 
 test('exports a preparation brief with its evidence and data provenance', async ({ page }) => {
   await open(page);
+  await page.getByRole('tab', { name: 'Stress test' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download preparation brief' }).click();
   const file = await download;
@@ -265,4 +267,28 @@ test('a distant cluster of off-map positions does not shrink the map', async ({ 
   await expect(page.locator('#panel-read')).toContainText('rounds in view');
   const withStray = await page.evaluate(() => (document.getElementById('map') as HTMLCanvasElement).toDataURL());
   expect(withStray).toBe(plain);
+});
+
+test('scout view: Operator profile, utility spots by time window, and the plan checked against them', async ({ page }) => {
+  await open(page);
+  const scout = page.locator('#panel-scout');
+  await expect(page.getByRole('tab', { name: 'Scout', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(scout).toContainText(/Operator\s*\d+ of 48 rounds/);
+  await expect(scout.locator('#spotList li').first()).toContainText(/of 48 rounds/);
+  await scout.locator('#spotList li').first().click();
+  await expect(scout.locator('#spotList li.on')).toHaveCount(1);
+  await scout.getByRole('button', { name: '20–40 s' }).click();
+  await expect(scout.getByRole('button', { name: '20–40 s' })).toHaveAttribute('aria-pressed', 'true');
+  await scout.getByRole('button', { name: 'Smokes & walls' }).click();
+  await expect(scout.locator('#spotList li').first()).toContainText('Veil Smoke');
+  await page.getByRole('tab', { name: 'Stress test' }).click();
+  await expect(page.locator('#panel-read .tendency')).toContainText(/Operator holder.*of \d+ rounds/);
+  await expect(page.locator('#panel-read .tendency')).toContainText(/trap or camera.*of 48 rounds/);
+});
+
+test('local GRID packs are not requested outside development and the judges area', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', r => { if (r.url().includes('/packs/local/')) asked.push(r.url()); });
+  await open(page);
+  expect(asked).toEqual([]);
 });

@@ -125,6 +125,34 @@ def _own_round(rng, rid, date, vs):
                 agents=['Spark', 'Veil', 'Lantern', 'Warden', 'Anchor'], x=np.round(X).astype(int).tolist(), y=np.round(Y).astype(int).tolist())
 
 
+# Invented abilities for the invented agents (no game content): the trap and sensor are "placeables".
+SYN_UTIL = {0: 'tripline', 4: 'sensor', 2: 'veil-smoke', 1: 'scout-dart'}
+SYN_NAMES = ['Ash', 'Brook', 'Cole', 'Dune', 'Echo']
+OP_RATE = {'Team Nimbus': .45, 'Team Cirrus': .15}       # share of rounds where the invented sniper is bought
+
+
+def _scouting(rng, h, team):
+    """Invented utility casts, Operator windows and Operator kills for one synthetic round (separate RNG stream,
+    so the original synthetic numbers are unchanged). Placeables sit near each anchor, towards the attackers."""
+    X, Y = np.array(h['x'], float), np.array(h['y'], float)
+    util = []
+    for k, ability in SYN_UTIL.items():
+        for _ in range(1 if ability in ('tripline', 'sensor') else int(rng.integers(1, 3))):
+            t = float(rng.uniform(1, 7) if ability in ('tripline', 'sensor') else rng.uniform(6, 30))
+            s = min(int(t), SECONDS - 1)
+            x, y = X[s, k] + rng.normal(0, 90), Y[s, k] - abs(rng.normal(250, 90))
+            aim = np.array([rng.normal(0, .4), -1.0]); aim /= np.linalg.norm(aim)
+            util.append([round(t, 1), k, ability, int(x), int(y), round(float(aim[0]), 2), round(float(aim[1]), 2)])
+    op, opk = [], []
+    if rng.random() < OP_RATE[team]:
+        k = 3
+        op = [[k, 0.0, round(h['until'], 1)]]
+        if h['contact'] is not None and rng.random() < .35:
+            s = min(int(h['contact']), SECONDS - 1)
+            opk = [[round(h['contact'], 1), k, int(X[s, k]), int(Y[s, k]), int(X[s, k] + rng.normal(0, 300)), int(Y[s, k] - rng.uniform(1500, 2500))]]
+    return dict(util=sorted(util), op=op, opk=opk, buy=int(rng.choice([3900, 9800, 21500, 23800], p=[.1, .15, .45, .3])))
+
+
 def build_synthetic(out: Path, seed: int = 7):
     rng = np.random.default_rng(seed)
     g = _layout()
@@ -145,13 +173,18 @@ def build_synthetic(out: Path, seed: int = 7):
             patch = 'S1.0' if i < 30 else 'S1.1'
             date = f'2026-0{1 + i // 12}-{1 + (i * 2) % 27:02d}'
             hist.append(_round(rng, g, setup, ti * 100 + i, date, patch, vs=['Team Stratus', 'Team Alto', 'Team Halo'][i % 3]))
+        srng = np.random.default_rng(seed * 1000 + ti)
+        for h in hist:
+            h.update(_scouting(srng, h, team))
+            for d, name in zip(h['defenders'], SYN_NAMES):
+                d['name'] = name
         ev = np.zeros(SECONDS); risk = np.zeros(SECONDS)
         for h in hist:
             risk[:int(min(h['until'], SECONDS - 1)) + 1] += 1
             if h['contact'] is not None:
                 ev[int(h['contact'])] += 1
         h0 = (ev + .5) / (risk + 1)
-        pack = dict(kind='pack', version=1, mode='synthetic',
+        pack = dict(kind='pack', version=2, mode='synthetic',
                     notice='Synthetic demo data. Invented map, teams and rounds; contains no GRID data.',
                     map=dict(name='Synthetic Range', cell=CELL, walk=walk), vis=dict(K=1, pairs=sorted(pairs)),
                     team=dict(id=f'syn-team-{ti}', name=team), side='defender', seconds=SECONDS,

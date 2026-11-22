@@ -36,7 +36,7 @@ def _extract_one(args):
     from .feed import extract_rounds
     src, dst = args
     manifest = dst.with_suffix('.sha256')
-    key = 'round-cache-v2 ' + _digest(src)
+    key = 'round-cache-v3 ' + _digest(src)
     if manifest.exists() and dst.exists():
         if manifest.read_text() == key + ' ' + _digest(dst):
             return 0
@@ -78,7 +78,8 @@ def load_rounds(data: Path, cache: Path):
             r.update(sid=sid, date=series.get(sid, {}).get('scheduled_start', '9999')[:10], patch=patch.get(r['game'], ''),
                      att=att, dfn=dfn, def_team=dt[0])
             rounds.append(r)
-    labels = dict(teams=teams, event={k: v['event'] for k, v in series.items()})
+    players = {r['player_id']: r['name'] for r in csv.DictReader(open(data / 'meta' / 'players.csv', encoding='utf-8')) if r['title'] == 'val'}
+    labels = dict(teams=teams, players=players, event={k: v['event'] for k, v in series.items()})
     return rounds, labels
 
 

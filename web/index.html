@@ -75,12 +75,14 @@
     <aside class="side" aria-label="Scouting intelligence">
       <div class="side-head"><p class="kicker">Scouting intelligence</p><span id="runStatus" role="status">Historical review</span></div>
       <nav class="tabs main" role="tablist" aria-label="Analysis views">
-        <button role="tab" data-panel="read" id="tab-read" aria-controls="panel-read" aria-selected="true" class="on">Read</button>
+        <button role="tab" data-panel="scout" id="tab-scout" aria-controls="panel-scout" aria-selected="true" class="on">Scout</button>
+        <button role="tab" data-panel="read" id="tab-read" aria-controls="panel-read" aria-selected="false">Stress test</button>
         <button role="tab" data-panel="evidence" id="tab-evidence" aria-controls="panel-evidence" aria-selected="false">Evidence <b id="evCount"></b></button>
         <button role="tab" data-panel="compare" id="tab-compare" aria-controls="panel-compare" aria-selected="false">Compare</button>
         <button role="tab" data-panel="self" id="tab-self" aria-controls="panel-self" aria-selected="false">Self-scout</button>
       </nav>
-      <div id="panel-read" role="tabpanel" aria-labelledby="tab-read" class="panel"></div>
+      <div id="panel-scout" role="tabpanel" aria-labelledby="tab-scout" class="panel"></div>
+      <div id="panel-read" role="tabpanel" aria-labelledby="tab-read" class="panel" hidden></div>
       <div id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence" class="panel" hidden>
         <div class="filters">
           <label>Recency <select id="fRecency"><option value="all">All rounds</option><option value="30">Latest 30</option><option value="15">Latest 15</option></select></label>

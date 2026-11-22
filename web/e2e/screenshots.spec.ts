@@ -70,7 +70,7 @@ test('devpost screenshots', async ({ page }) => {
   //    so the interval widens and the read reports what it withholds.
   await page.getByRole('tab', { name: /Evidence/ }).click();
   await page.locator('#fFresh').check();
-  await page.getByRole('tab', { name: 'Read' }).click();
+  await page.getByRole('tab', { name: 'Stress test' }).click();
   await scrub(page, 10);
   await shot(page, '07-patch-and-uncertainty');
   await page.getByRole('tab', { name: /Evidence/ }).click();
@@ -83,7 +83,7 @@ test('devpost screenshots', async ({ page }) => {
 
   // 9. Mobile layout.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('tab', { name: 'Read' }).click();
+  await page.getByRole('tab', { name: 'Stress test' }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, '09-mobile');
 });

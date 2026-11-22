@@ -3,11 +3,17 @@ export const CELL = 150;
 const OFFSET = 2048, STRIDE = 4096, PAIR = 1 << 24;
 export const R_NEAR = 800;
 
-export interface Defender { agent: string; role: string }
+export interface Defender { agent: string; role: string; name?: string }
 export interface HistRound {
   id: string; series: string; round: number; date: string; patch: string; event: string; vs: string;
   until: number; contact: number | null; won: boolean; plant: number | null; setup?: string;
   defenders: Defender[]; x: number[][]; y: number[][]; obs: number[];
+  /** Scouting layers (pack version 2): [t, defenderIndex, ability, x, y, aimX, aimY] casts by the defenders,
+   *  [defenderIndex, first, last] Operator windows, [t, k, x, y, targetX, targetY] Operator kills, team loadout value. */
+  util?: [number, number, string, number, number, number, number][];
+  op?: [number, number, number][];
+  opk?: [number, number, number, number, number, number][];
+  buy?: number; plant_xy?: [number, number] | null;
 }
 export interface Pack {
   kind: 'pack'; version: number; mode: 'synthetic' | 'grid-local'; notice: string;

@@ -5,6 +5,7 @@ import { arrival, clonePlan, History, loadPlans, newPlan, newRoute, PACES, Plan,
 import { SYNTHETIC_PRESETS } from './presets';
 import { OwnResult, roundToPlan, scoutOwn } from './selfscout';
 import { compare, Comparison, observedOutcomes, staleRounds } from './stats';
+import { BUCKETS, Kind, KIND_LABEL, kindOf, label as abilityLabel, opProfile, Spot, tendencyCheck, utilitySpots } from './scout';
 
 interface CurvePoint { s: number; caught: number; lo: number; hi: number }
 
@@ -29,6 +30,7 @@ const S = {
   bounds: { minx: 0, miny: 0, maxx: 1, maxy: 1 }, cells: [] as [number, number][], spawns: [] as { label: string; at: [number, number] }[],
   floor: null as { image: HTMLCanvasElement; x: number; y: number } | null,
   own: null as OwnResult[] | null, ownSel: -1,
+  scout: { bucket: 0, kinds: new Set<Kind>(['trap', 'watch']), spot: -1, spots: [] as Spot[] },
   hist: new History<Plan[]>(), drag: null as null | { r: number; i: number; moved: boolean; recorded: boolean },
 };
 const plan = () => S.plans.find(p => p.id === S.planId)!;
@@ -52,7 +54,10 @@ async function loadIndex() {
   const sel = byId<HTMLSelectElement>('pack'); sel.innerHTML = '';
   // Production builds never contain local packs (the build strips them), so only the dev server looks for them.
   const sources = [['synthetic', 'Synthetic demo (public)'], ['local', 'GRID data (local, restricted)']] as const;
-  for (const [dir, label] of import.meta.env.DEV ? sources : sources.slice(0, 1)) {
+  // GRID packs are served only by the dev server and, behind a password, to judges under /judges/.
+  const judges = location.pathname.startsWith('/judges');
+  const ordered = judges ? [sources[1], sources[0]] : sources;
+  for (const [dir, label] of import.meta.env.DEV || judges ? ordered : sources.slice(0, 1)) {
     try {
       const idx = await readPackFile(dir + '/index.json'); const g = document.createElement('optgroup'); g.label = label;
       for (const p of idx.packs) {
@@ -96,7 +101,7 @@ async function loadPack(path: string) {
   S.spawns = top && atkAt0.length >= 10 ? [{ label: 'ATTACK START', at: [top.reduce((s, q) => s + q[0], 0) / top.length, top.reduce((s, q) => s + q[1], 0) / top.length] }] : [];
   byId('mapName').textContent = p.map.name;
   scrub.max = String(p.seconds - 1);
-  const chip = byId('mode'); chip.textContent = p.mode === 'synthetic' ? 'SYNTHETIC DEMO DATA' : 'LOCAL GRID DATA · RESTRICTED';
+  const chip = byId('mode'); chip.textContent = p.mode === 'synthetic' ? 'SYNTHETIC DEMO DATA' : location.pathname.startsWith('/judges') ? 'GRID DATA · JUDGES ONLY' : 'LOCAL GRID DATA · RESTRICTED';
   chip.className = `chip ${p.mode === 'synthetic' ? 'synthetic' : 'local'}`;
   byId('notice').textContent = p.notice;
   const note = p.patch_notes?.at(-1);
@@ -106,7 +111,8 @@ async function loadPack(path: string) {
   S.plans = saved ?? (p.mode === 'synthetic' ? SYNTHETIC_PRESETS.map(x => clonePlan(x, x.name)) : [newPlan('Plan A')]);
   S.planId = S.plans[0].id; S.cmpId = ''; guidePlans = null; S.hist.clear(); S.own = null; S.ownSel = -1;
   byId('tab-self').hidden = !p.own?.rounds.length;
-  overlay(null); renderPlanControls(); recompute(); setT(0); showPanel('read');
+  S.scout.spot = -1;
+  overlay(null); renderPlanControls(); recompute(); setT(0); showPanel(hasScouting(p) ? 'scout' : 'read');
 }
 
 function overlay(html: string | null) { const o = byId('mapOverlay'); o.hidden = !html; if (html) o.innerHTML = html; }
@@ -312,7 +318,8 @@ function draw() {
     }
   }
   // opponent defenders at time s
-  const idx = S.focus >= 0 ? [S.focus] : density ? [] : S.rounds.map((_, i) => i);
+  if (S.panel === 'scout' && S.focus < 0) drawScout(g, v);
+  const idx = S.focus >= 0 ? [S.focus] : density || S.panel === 'scout' ? [] : S.rounds.map((_, i) => i);
   for (const i of idx) {
     const h = S.rounds[i]; if (!h || (s >= h.until && S.focus < 0)) continue;
     const pr = res?.perRound[i];
@@ -551,7 +558,7 @@ function renderRead() {
   if (pn) { const stale = staleRounds(S.rounds, pn.patch).length;
     if (stale) notes.push(`<li class="warnline"><b>Evidence freshness.</b> ${stale} of ${S.rounds.length} rounds predate patch ${esc(pn.patch)} (${esc(pn.status ?? 'recorded change')}: ${esc(pn.change)}). Possible relevance only: utility timings in those rounds may not repeat. <a href="#" id="freshLink">Use only newer rounds</a></li>`); }
 
-  el.innerHTML = `${head}${big}${sensitivity}${curve}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}<button id="brief">Download preparation brief</button>`;
+  el.innerHTML = `${head}${tendencyCard(pl)}${big}${sensitivity}${curve}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}<button id="brief">Download preparation brief</button>`;
   byId('brief').onclick = () => {
     const dataLabel = p.mode === 'synthetic' ? 'Synthetic demonstration data' : 'Restricted GRID data · local use only';
     const dates = S.rounds.map(r => r.date).filter(Boolean).sort();
@@ -713,8 +720,8 @@ function showPanel(name: string) {
     b.classList.toggle('on', b.dataset.panel === name);
     b.setAttribute('aria-selected', String(b.dataset.panel === name));
   });
-  for (const p of ['read', 'evidence', 'compare', 'self']) byId(`panel-${p}`).hidden = p !== name;
-  if (name === 'read') renderRead(); if (name === 'compare') renderCompare(); if (name === 'self') renderSelf();
+  for (const p of ['scout', 'read', 'evidence', 'compare', 'self']) byId(`panel-${p}`).hidden = p !== name;
+  if (name === 'scout') renderScout(); if (name === 'read') renderRead(); if (name === 'compare') renderCompare(); if (name === 'self') renderSelf();
   draw();
 }
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('.tabs.main button')];
@@ -925,7 +932,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === '?') helpDlg.hidden = !helpDlg.hidden;
   else if (e.key === 'Escape') { helpDlg.hidden = true; S.sel = null; if (S.focus >= 0) focusRound(S.focus); else draw(); }
 });
-window.addEventListener('resize', () => { S.floor = null; draw(); if (!S.pack) return; if (S.panel === 'read') renderRead(); if (S.panel === 'compare') renderCompare(); });
+window.addEventListener('resize', () => { S.floor = null; draw(); if (!S.pack) return; if (S.panel === 'scout') renderScout(); if (S.panel === 'read') renderRead(); if (S.panel === 'compare') renderCompare(); });
 window.addEventListener('error', ev => toast(`Something went wrong: ${ev.message}`));
 window.addEventListener('hashchange', () => {
   const sel = byId<HTMLSelectElement>('pack');
@@ -934,3 +941,93 @@ window.addEventListener('hashchange', () => {
   if (want !== S.packPath && [...sel.options].some(o => o.value === want)) { sel.value = want; void loadPack(want); }
 });
 void loadIndex();
+
+
+// ================= Scout panel: Operator profile and utility spots =================
+const hasScouting = (p: Pack) => p.history.some(h => h.util !== undefined);
+const KIND_COLOR: Record<Kind, string> = { trap: '#ff6b9a', watch: '#c084fc', smoke: '#94a3b8', recon: '#5fc4ff', flash: '#fde047', other: '#a3a3a3' };
+
+function renderScout() {
+  const el = byId('panel-scout'), p = S.pack!;
+  if (!hasScouting(p)) { el.innerHTML = '<div class="big">No scouting layers in this pack</div><p>Rebuild it with the current engine to add utility and Operator data.</p>'; return; }
+  const R = S.rounds, b = BUCKETS[S.scout.bucket], dates = R.map(r => r.date).sort();
+  const patches = [...new Set(R.map(r => r.patch).filter(Boolean))].sort();
+  const op = opProfile(R, b);
+  S.scout.spots = utilitySpots(R, S.scout.kinds, b);
+  const pctOf = (k: number, n: number) => n ? `${Math.round(100 * k / n)}%` : '—';
+  const holders = op.holders.slice(0, 4).map(h => `<li><b>${esc(h.name)}</b> <span class="muted">${esc(h.agent)}</span> · ${h.rounds} of ${R.length} rounds</li>`).join('');
+  const chips = (Object.keys(KIND_LABEL) as Kind[]).filter(k => k !== 'other').map(k =>
+    `<button class="chip-btn ${S.scout.kinds.has(k) ? 'on' : ''}" data-kind="${k}" aria-pressed="${S.scout.kinds.has(k)}"><i style="background:${KIND_COLOR[k]}"></i>${KIND_LABEL[k]}</button>`).join('');
+  const buckets = BUCKETS.map((x, i) => `<button class="chip-btn ${i === S.scout.bucket ? 'on' : ''}" data-bucket="${i}" aria-pressed="${i === S.scout.bucket}">${x.name}</button>`).join('');
+  const spots = S.scout.spots.slice(0, 8).map((sp, i) => `<li data-spot="${i}" tabindex="0" class="${i === S.scout.spot ? 'on' : ''}">
+      <div class="t"><i class="sw" style="background:${KIND_COLOR[sp.kind]}"></i>${esc(abilityLabel(sp.ability))} · <b>${sp.rounds.length} of ${R.length} rounds</b> (${pctOf(sp.rounds.length, R.length)})</div>
+      <div class="m">Mostly ${esc(sp.who)} · median ${fmt(sp.medianT)} · ${sp.casts} casts</div></li>`).join('');
+  el.innerHTML = `<div class="eyebrow">${esc(p.team.name)} defending ${esc(p.map.name)} · ${R.length} rounds in view</div>
+    <p class="small muted">${dates[0] ?? '—'} to ${dates.at(-1) ?? '—'}${patches.length ? ` · patches ${esc(patches.join(', '))}` : ''} · ${p.mode === 'synthetic' ? 'synthetic demo data' : 'GRID data'}</p>
+    <div class="scout-buckets" role="group" aria-label="Round time">${buckets}</div>
+    <section class="scout-card"><div class="sub-h">Operator</div>
+      <div class="big">${op.withOp} of ${op.total} rounds <span class="muted small">(${pctOf(op.withOp, op.total)})</span></div>
+      <p class="small">An Operator appeared in their inventory in ${op.withOp} of ${op.total} defensive rounds. Holder positions are shown on the map for ${b.name} (observed in ${op.roundsSeen} rounds). ${op.kills} Operator kills.</p>
+      ${holders ? `<ul class="holders">${holders}</ul>` : ''}</section>
+    <section class="scout-card"><div class="sub-h">Utility spots · ${b.name}</div>
+      <div class="scout-kinds" role="group" aria-label="Utility type">${chips}</div>
+      <ol class="evidence spots" id="spotList">${spots || '<li class="empty">No casts of these types in this time window.</li>'}</ol>
+      <p class="small muted">Spots group casts within about 5 m. The position is where the ability was cast, with its aim: no feed records where utility lands.</p></section>`;
+  el.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(btn => (btn.onclick = () => {
+    const k = btn.dataset.kind as Kind; S.scout.kinds.has(k) ? S.scout.kinds.delete(k) : S.scout.kinds.add(k); S.scout.spot = -1; renderScout(); draw();
+  }));
+  el.querySelectorAll<HTMLButtonElement>('[data-bucket]').forEach(btn => (btn.onclick = () => {
+    S.scout.bucket = Number(btn.dataset.bucket); S.scout.spot = -1; setT(BUCKETS[S.scout.bucket].from + 5); renderScout(); draw();
+  }));
+  el.querySelectorAll<HTMLElement>('[data-spot]').forEach(li => {
+    const pick = () => { const i = Number(li.dataset.spot); S.scout.spot = S.scout.spot === i ? -1 : i; renderScout(); draw(); };
+    li.onclick = pick; li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+  });
+}
+
+function drawScout(g: CanvasRenderingContext2D, v: ReturnType<typeof view>) {
+  const b = BUCKETS[S.scout.bucket];
+  // Operator holders: observed positions in the bucket, and Operator kill lines
+  for (const q of opProfile(S.rounds, b).positions) {
+    const [x, y] = v.toPx(q.x, q.y);
+    g.fillStyle = 'rgba(255,170,60,.28)'; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill();
+  }
+  g.strokeStyle = 'rgba(255,170,60,.75)'; g.lineWidth = 1.5;
+  for (const h of S.rounds) for (const [t, , x, y, tx, ty] of h.opk ?? []) {
+    if (t < b.from || t >= b.to) continue;
+    const [x0, y0] = v.toPx(x, y), [x1, y1] = v.toPx(tx, ty);
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    g.fillStyle = '#ffaa3c'; g.beginPath(); g.arc(x0, y0, 3.5, 0, Math.PI * 2); g.fill();
+  }
+  // utility casts of the selected kinds, with a short aim tick
+  for (const h of S.rounds) for (const [t, , ab, x, y, ax, ay] of h.util ?? []) {
+    const k = kindOf(ab); if (t < b.from || t >= b.to || !S.scout.kinds.has(k)) continue;
+    const [px, py] = v.toPx(x, y);
+    g.strokeStyle = KIND_COLOR[k]; g.globalAlpha = .55; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(px, py); g.lineTo(px + ax * 12, py - ay * 12); g.stroke();
+    g.fillStyle = KIND_COLOR[k]; g.beginPath(); g.arc(px, py, 3, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+  }
+  // the selected spot, with its round count
+  const sp = S.scout.spots[S.scout.spot];
+  if (sp) {
+    const [x, y] = v.toPx(sp.x, sp.y), r = Math.max(14, 500 * v.sc);
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+    const text = `${abilityLabel(sp.ability)} · ${sp.rounds.length} of ${S.rounds.length} rounds`;
+    g.font = '600 12px ui-sans-serif, system-ui'; const w = g.measureText(text).width + 12;
+    g.fillStyle = 'rgba(5,12,20,.9)'; g.fillRect(x - w / 2, y - r - 26, w, 20);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(text, x, y - r - 12); g.textAlign = 'start';
+  }
+}
+
+/** The plan checked against their recorded tendencies: Operator holders and placed traps or cameras. */
+function tendencyCard(pl: Plan) {
+  const p = S.pack!; if (!hasScouting(p)) return '';
+  const routes = pl.routes.filter(r => r.pts.length >= 2).map(timed);
+  if (!routes.length) return '';
+  const t = tendencyCheck(p, S.vis, routes, S.rounds);
+  const opLine = t.op.of
+    ? `Crosses an Operator holder's line or comes within 8 m of one in <b>${t.op.hit} of ${t.op.of}</b> rounds where they had an Operator${t.op.firstMedian !== null ? ` (median ${fmt(t.op.firstMedian)})` : ''}.`
+    : 'They had no Operator in the rounds in view.';
+  const trapLine = `Passes within 5 m of a trap or camera they had already placed in <b>${t.trap.hit} of ${t.trap.of}</b> rounds${t.trap.abilities.length ? ` (most often ${esc(abilityLabel(t.trap.abilities[0][0]))})` : ''}.`;
+  return `<section class="tendency"><div class="sub-h">Against their tendencies</div><ul><li>${opLine}</li><li>${trapLine}</li></ul></section>`;
+}
