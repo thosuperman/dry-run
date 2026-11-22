@@ -50,6 +50,7 @@ const d = (fn, ...args) => page.evaluate(([fn, args]) => window.director[fn](...
 async function point(x, y, click = false) { await d('pointer', x, y, click); }
 async function clickAt(x, y, pause = 450) { await point(x, y); await sleep(pause); await page.mouse.click(x, y); await point(x, y, true); await sleep(200); }
 async function click(locator, pause = 450) {
+  await locator.scrollIntoViewIfNeeded();             // targets inside scrolling lists must be on screen
   const b = await locator.boundingBox(); await clickAt(b.x + b.width / 2, b.y + b.height / 2, pause);
 }
 async function mapAt(fx, fy) { const b = await app.locator('#map').boundingBox(); return [b.x + b.width * fx, b.y + b.height * fy]; }
@@ -97,6 +98,7 @@ const ACTIONS = {
     const pick = (ok.find(x => x.won) ?? ok[0] ?? { i: 0 }).i;      // a full execute, preferring a won round
     await sleep(2200); await click(app.locator('#ownList li').nth(pick)); await d('hidePointer');
     await sleep(3500); await click(app.locator('#ownList li').nth(pick).locator('.load'));
+    await app.locator('#routebar button.player').first().filter({ hasNotText: 'empty' }).waitFor({ timeout: 5000 });   // the plan really loaded
     await sleep(2500); await click(app.getByRole('button', { name: 'Hold +3 s' })); await d('hidePointer');
   },
   async stress() {

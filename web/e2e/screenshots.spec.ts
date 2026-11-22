@@ -91,7 +91,9 @@ test('devpost screenshots', async ({ page }) => {
 // Cover and YouTube thumbnail: a real capture of the app (screenshot 03) framed with the project title.
 test('cover and video thumbnail', async ({ page }) => {
   const { readFileSync } = await import('node:fs');
-  const shot = 'data:image/png;base64,' + readFileSync(`${OUT}/03-stress-test-result.png`).toString('base64');
+  const { existsSync } = await import('node:fs');
+  const source = existsSync(`${OUT}/real-01-scout-operator.png`) ? 'real-01-scout-operator' : '03-stress-test-result';   // prefer the real-data view
+  const shot = 'data:image/png;base64,' + readFileSync(`${OUT}/${source}.png`).toString('base64');
   for (const [name, w, h] of [['../cover', 1920, 1080], ['../video-thumbnail', 1280, 720]] as const) {
     await page.setViewportSize({ width: w, height: h });
     const s = w / 1920;
@@ -111,7 +113,7 @@ test('cover and video thumbnail', async ({ page }) => {
       <h2>Test tomorrow's strategy against yesterday's opponents</h2>
       <p>Draw the execute. Replay it against their real defensive rounds.</p>
       <p>See where it gets seen, and the rounds behind every number.</p></div>
-    <div class="tag">Cloud9 × JetBrains hackathon 2026 · built with IntelliJ IDEA · synthetic demo data shown</div>`);
+    <div class="tag">Cloud9 × JetBrains hackathon 2026 · built with IntelliJ IDEA · ${source.startsWith('real') ? 'real GRID data, judges’ mode' : 'synthetic demo data shown'}</div>`);
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${OUT}/${name}.png` });
   }

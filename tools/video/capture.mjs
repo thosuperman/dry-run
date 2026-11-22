@@ -48,6 +48,7 @@ const d = (fn, ...args) => page.evaluate(([fn, args]) => window.director[fn](...
 async function point(x, y, click = false) { await d('pointer', x, y, click); }
 async function clickAt(x, y, pause = 450) { await point(x, y); await sleep(pause); await page.mouse.click(x, y); await point(x, y, true); await sleep(200); }
 async function click(locator, pause = 450) {
+  await locator.scrollIntoViewIfNeeded();             // targets inside scrolling lists must be on screen
   const b = await locator.boundingBox(); await clickAt(b.x + b.width / 2, b.y + b.height / 2, pause);
 }
 async function mapAt(fx, fy) { const b = await app.locator('#map').boundingBox(); return [b.x + b.width * fx, b.y + b.height * fy]; }
