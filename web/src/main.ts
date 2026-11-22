@@ -101,6 +101,7 @@ async function loadPack(path: string) {
   S.spawns = top && atkAt0.length >= 10 ? [{ label: 'ATTACK START', at: [top.reduce((s, q) => s + q[0], 0) / top.length, top.reduce((s, q) => s + q[1], 0) / top.length] }] : [];
   byId('mapName').textContent = p.map.name;
   scrub.max = String(p.seconds - 1);
+  byId('judgesLink').hidden = location.pathname.startsWith('/judges') || import.meta.env.DEV;
   const chip = byId('mode'); chip.textContent = p.mode === 'synthetic' ? 'SYNTHETIC DEMO DATA' : location.pathname.startsWith('/judges') ? 'GRID DATA · JUDGES ONLY' : 'LOCAL GRID DATA · RESTRICTED';
   chip.className = `chip ${p.mode === 'synthetic' ? 'synthetic' : 'local'}`;
   byId('notice').textContent = p.notice;
@@ -509,6 +510,7 @@ function drawCurve(cv: HTMLCanvasElement, curves: { c: CurvePoint[]; color: stri
 }
 
 // ================= Read panel =================
+let modelOpen = false;   // the model-statistics drawer stays as the coach left it
 const firstWarning = () => S.A?.combined.find(r => !r.abstain && !r.weak && r.share !== null && r.share >= 0.5);
 
 function renderRead() {
@@ -558,7 +560,8 @@ function renderRead() {
   if (pn) { const stale = staleRounds(S.rounds, pn.patch).length;
     if (stale) notes.push(`<li class="warnline"><b>Evidence freshness.</b> ${stale} of ${S.rounds.length} rounds predate patch ${esc(pn.patch)} (${esc(pn.status ?? 'recorded change')}: ${esc(pn.change)}). Possible relevance only: utility timings in those rounds may not repeat. <a href="#" id="freshLink">Use only newer rounds</a></li>`); }
 
-  el.innerHTML = `${head}${tendencyCard(pl)}${big}${sensitivity}${curve}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}<button id="brief">Download preparation brief</button>`;
+  el.innerHTML = `${head}${tendencyCard(pl)}${big}${sensitivity}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}<button id="brief">Download preparation brief</button>
+    <details class="model" id="modelDetails"${modelOpen ? ' open' : ''}><summary>Model details: first-contact estimate</summary>${curve}</details>`;
   byId('brief').onclick = () => {
     const dataLabel = p.mode === 'synthetic' ? 'Synthetic demonstration data' : 'Restricted GRID data · local use only';
     const dates = S.rounds.map(r => r.date).filter(Boolean).sort();
@@ -588,7 +591,10 @@ function renderRead() {
     const link = document.createElement('a'); link.href = url; link.download = 'dry-run-preparation.txt'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  if (last) drawCurve(byId<HTMLCanvasElement>('curveA'), [{ c: A.curve, color: '#4aa8ff', label: pl.name }]);
+  const details = byId<HTMLDetailsElement>('modelDetails');
+  const paint = () => { if (last && details.open) drawCurve(byId<HTMLCanvasElement>('curveA'), [{ c: A.curve, color: '#4aa8ff', label: pl.name }]); };
+  details.ontoggle = () => { modelOpen = details.open; paint(); };
+  paint();
   const fl = document.getElementById('freshLink'); if (fl) fl.onclick = e => { e.preventDefault(); freshBox.checked = true; S.filters.fresh = true; recompute(); showPanel('evidence'); };
 }
 
@@ -972,7 +978,7 @@ function renderScout() {
     <section class="scout-card"><div class="sub-h">Utility spots · ${b.name}</div>
       <div class="scout-kinds" role="group" aria-label="Utility type">${chips}</div>
       <ol class="evidence spots" id="spotList">${spots || '<li class="empty">No casts of these types in this time window.</li>'}</ol>
-      <p class="small muted">Spots group casts within about 5 m. The position is where the ability was cast, with its aim: no feed records where utility lands.</p></section>`;
+      <p class="small muted">Yellow diamonds on the map: where attackers planted against them. Spots group casts within about 5 m. The position is where the ability was cast, with its aim: no feed records where utility lands.</p></section>`;
   el.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(btn => (btn.onclick = () => {
     const k = btn.dataset.kind as Kind; S.scout.kinds.has(k) ? S.scout.kinds.delete(k) : S.scout.kinds.add(k); S.scout.spot = -1; renderScout(); draw();
   }));
@@ -998,6 +1004,13 @@ function drawScout(g: CanvasRenderingContext2D, v: ReturnType<typeof view>) {
     const [x0, y0] = v.toPx(x, y), [x1, y1] = v.toPx(tx, ty);
     g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
     g.fillStyle = '#ffaa3c'; g.beginPath(); g.arc(x0, y0, 3.5, 0, Math.PI * 2); g.fill();
+  }
+  // where attackers planted against this team: marks the bomb sites on real maps
+  g.fillStyle = 'rgba(253,224,71,.5)';
+  for (const h of S.rounds) {
+    if (!h.plant_xy) continue;
+    const [x, y] = v.toPx(h.plant_xy[0], h.plant_xy[1]);
+    g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + 4, y); g.lineTo(x, y + 4); g.lineTo(x - 4, y); g.closePath(); g.fill();
   }
   // utility casts of the selected kinds, with a short aim tick
   for (const h of S.rounds) for (const [t, , ab, x, y, ax, ay] of h.util ?? []) {

@@ -78,9 +78,20 @@ def test_scouting_layers_index_players_and_keep_only_operator_kills():
     r = dict(casts=[(3.2, 'p2', 'e1', 100.4, 200.6, 'trapwire', 'ABILITY_1', 0.5, -0.5),
                     (4.0, 'zz', 'e2', 0, 0, 'smoke', 'ABILITY_2', 0, 0),                 # not one of our players
                     (95.0, 'p1', 'e3', 0, 0, 'alarmbot', 'ABILITY_1', 0, 0)],            # beyond the window
-             op={'p1': [1.0, 30.5], 'zz': [2.0, 3.0]},
+             op={'p1': [1.0, 30.5], 'zz': [2.0, 3.0]}, end=60.0,
              contacts=[(12.0, 'kil', 'p1', 'x', 10, 20, 30, 40, 'operator'), (13.0, 'kil', 'p2', 'x', 0, 0, 0, 0, 'vandal')])
     s = scouting(r, ['p1', 'p2'], seconds=90)
     assert s['util'] == [[3.2, 1, 'trapwire', 100, 201, 0.5, -0.5]]
-    assert s['op'] == [[0, 1.0, 30.5]]
+    assert s['op'] == [[0, 1.0, 60.0]]                     # bought at the buy, alive: held until the round ends
     assert s['opk'] == [[12.0, 0, 10, 20, 30, 40]]
+
+
+def test_operator_window_runs_from_the_buy_to_death_or_round_end():
+    from dryrun.pack import scouting
+    base = dict(casts=[], end=70.0)
+    died = dict(base, op={'p1': [0.2, 0.2]}, contacts=[(12.0, 'kil', 'x', 'p1', 0, 0, 0, 0, 'vandal')])
+    alive = dict(base, op={'p1': [0.2, 0.2]}, contacts=[])
+    picked_up = dict(base, op={'p1': [30.0, 41.0]}, contacts=[])      # first seen later: keep only what was seen
+    assert scouting(died, ['p1'])['op'] == [[0, 0.2, 12.0]]
+    assert scouting(alive, ['p1'])['op'] == [[0, 0.2, 70.0]]
+    assert scouting(picked_up, ['p1'])['op'] == [[0, 30.0, 41.0]]

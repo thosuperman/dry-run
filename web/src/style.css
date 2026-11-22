@@ -233,3 +233,6 @@ table.cmp th, table.cmp td { overflow-wrap: normal; word-break: normal; }
 .tendency { border: 1px solid #5b3a1e; background: rgba(255,170,60,.07); border-radius: 10px; padding: 10px 14px; margin: 10px 0 12px; }
 .tendency ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
 .tendency .sub-h { color: #ffb86b; }
+details.model { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.model summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+#judgesLink { text-decoration: none; color: #ffb86b; border-color: #5b3a1e; }

@@ -60,7 +60,10 @@ def cmd_extract(a):
 
 def load_rounds(data: Path, cache: Path):
     series = {r['series_id']: r for r in csv.DictReader(open(data / 'val' / 'series.csv', encoding='utf-8'))}
-    patch = {r['game_id']: r['patch'] for r in csv.DictReader(open(data / 'meta' / 'games.csv', encoding='utf-8')) if r['title'] == 'val'}
+    games_meta = [r for r in csv.DictReader(open(data / 'meta' / 'games.csv', encoding='utf-8')) if r['title'] == 'val']
+    patch = {r['game_id']: r['patch'] for r in games_meta}
+    # GRID marks some series invalid (feed problems, incomplete or duplicated sessions); the organizers advise checking it.
+    invalid = {r['game_id'] for r in games_meta if r.get('session_valid', 'True') == 'False'}
     teams = {r['team_id']: r['name'] for r in csv.DictReader(open(data / 'meta' / 'teams.csv', encoding='utf-8')) if r['title'] == 'val'}
     rounds = []
     for f in sorted(cache.glob('*.pkl')):
@@ -68,7 +71,7 @@ def load_rounds(data: Path, cache: Path):
         if sid not in series:
             continue
         for r in pickle.loads(f.read_bytes()):
-            if not r.get('end') or len(r['samples']) < 3:
+            if not r.get('end') or len(r['samples']) < 3 or r['game'] in invalid:
                 continue
             att = [p for p, tm in r['teams'].items() if r['sides'].get(tm) == 'attacker']
             dfn = [p for p, tm in r['teams'].items() if r['sides'].get(tm) == 'defender']

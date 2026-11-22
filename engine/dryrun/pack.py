@@ -121,7 +121,17 @@ def scouting(r: dict, players: list[str], seconds: int = SECONDS) -> dict:
     idx = {p: k for k, p in enumerate(players)}
     util = [[round(c[0], 1), idx[c[1]], c[5], int(round(c[3])), int(round(c[4])), round(c[7], 2), round(c[8], 2)]
             for c in r.get('casts', []) if c[1] in idx and len(c) >= 9 and c[0] < seconds and c[5]]
-    op = [[idx[p], round(w[0], 1), round(w[1], 1)] for p, w in (r.get('op') or {}).items() if p in idx]
+    # Inventories are only complete in full states (buy-phase end, plants, round end), so a holder who dies mid-round
+    # is last *seen* with the Operator at the buy. Holding is taken to run from the buy until the holder's death, or
+    # the round's end, unless a later full state already shows it (the window then ends at that last sighting).
+    death = {c[3]: c[0] for c in sorted(r['contacts'], reverse=True) if c[1] == 'kil'}
+    end = r.get('end', seconds)
+    op = []
+    for p, (first, last) in (r.get('op') or {}).items():
+        if p not in idx:
+            continue
+        stop = min(death.get(p, end), end) if first <= 1.0 else last
+        op.append([idx[p], round(first, 1), round(max(last, stop), 1)])
     opk = [[round(c[0], 1), idx[c[2]], int(round(c[4])), int(round(c[5])), int(round(c[6])), int(round(c[7]))]
            for c in r['contacts'] if c[1] == 'kil' and c[8] == 'operator' and c[2] in idx and c[0] < seconds]
     return dict(util=util, op=op, opk=opk)
