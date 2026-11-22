@@ -54,6 +54,14 @@ That command switches to the previous release.
 
 Environment overrides: `DRYRUN_SSH` (default `ubuntu@dryrun.hayaix.tech`) and `DRYRUN_KEY` (default `~/.ssh/dryrun-demo.pem`).
 
+## Verify the live site
+
+```bash
+cd web && LIVE=1 npx playwright test e2e/live.spec.ts
+```
+
+It runs the coach journey on the public URL: choose an opponent, draw, stress-test, inspect evidence and compare. It also checks the security headers, that local packs return 404, and that the console stays clean. `LIVE_IP=52.194.86.134` pins the host name to the server, which helps right after a DNS change; TLS is still fully verified.
+
 ## Rebuild the server from scratch
 
 The server holds no state that is not in git, so recovery means a new instance:
