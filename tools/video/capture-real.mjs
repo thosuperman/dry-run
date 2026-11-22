@@ -91,8 +91,12 @@ const ACTIONS = {
   },
   async build() {
     await click(app.getByRole('tab', { name: 'Self-scout' }));
-    await sleep(2200); await click(app.locator('#ownList li').first()); await d('hidePointer');
-    await sleep(3500); await click(app.locator('#ownList .load').first());
+    const items = await app.locator('#ownList li').allInnerTexts();
+    const t = x => { const m = x.match(/first fight (\d+):(\d\d)/); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
+    const ok = items.map((x, i) => ({ i, t: t(x), won: /round won/.test(x) })).filter(x => x.t >= 20);
+    const pick = (ok.find(x => x.won) ?? ok[0] ?? { i: 0 }).i;      // a full execute, preferring a won round
+    await sleep(2200); await click(app.locator('#ownList li').nth(pick)); await d('hidePointer');
+    await sleep(3500); await click(app.locator('#ownList li').nth(pick).locator('.load'));
     await sleep(2500); await click(app.getByRole('button', { name: 'Hold +3 s' })); await d('hidePointer');
   },
   async stress() {

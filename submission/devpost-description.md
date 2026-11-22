@@ -32,7 +32,7 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
 ## What it does
 
 - **Opponent scouting, with counts.** Pick an opponent and map, and see what their defence actually did:
-  - **Operator profile:** how often they had an Operator ("15 of 44 rounds"), who held it and on which agent, where holders stood in the first 20 seconds, 20–40 seconds or later, and their Operator kills.
+  - **Operator profile:** how often they had an Operator (for example "16 of 44 rounds" for SwimTrek Blue on Lotus), who held it and on which agent, where holders stood in the first 20 seconds, 20–40 seconds or later, and their Operator kills.
   - **Utility spots:** placeable traps and cameras first, then smokes, recon and flashes. Each is grouped into spots with "N of M rounds", the usual player and agent, and the median timing.
   - Every number shows its denominator and date range, and opens onto the rounds behind it.
 - **Tactical workspace.**

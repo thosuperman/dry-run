@@ -15,6 +15,12 @@ test.use({
   httpCredentials: { username: creds.user ?? '', password: creds.password ?? '' },
 });
 
+const longRound = (items: string[]) => {
+  // A Cloud9 GC round whose first fight came at 0:20 or later (a full execute), preferring a won round.
+  const t = (s: string) => { const m = s.match(/first fight (\d+):(\d\d)/); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
+  const ok = items.map((s, i) => ({ i, t: t(s), won: /round won/.test(s) })).filter(x => x.t >= 20);
+  return (ok.find(x => x.won) ?? ok[0] ?? { i: 0 }).i;
+};
 const shot = async (page: Page, name: string) => {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.mouse.move(1, 1079);
@@ -41,9 +47,10 @@ test('real-data screenshots: Cloud9 GC vs SwimTrek Blue on Lotus', async ({ page
   await scout.getByRole('button', { name: 'Smokes & walls' }).click();
 
   await page.getByRole('tab', { name: 'Self-scout' }).click();
-  await page.locator('#ownList li').first().click();
+  const pick = longRound(await page.locator('#ownList li').allInnerTexts());
+  await page.locator('#ownList li').nth(pick).click();
   await shot(page, 'real-03-self-scout');
-  await page.locator('#ownList .load').first().click();
+  await page.locator('#ownList li').nth(pick).locator('.load').click();
   await page.locator('#stress').click();
   await expect(page.locator('#runStatus')).toHaveText(/Stress test complete|Insufficient evidence/);
   await shot(page, 'real-04-stress-test-vs-tendencies');
