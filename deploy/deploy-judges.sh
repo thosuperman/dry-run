@@ -26,11 +26,16 @@ fi
 echo "== nginx config"
 COPYFILE_DISABLE=1 tar --no-xattrs -C "$ROOT/deploy" -czf - nginx 2>/dev/null | "${SSH[@]}" 'set -e; t=$(mktemp -d); tar -xzf - -C $t; sudo install -m 0644 $t/nginx/dryrun.conf /etc/nginx/sites-available/dryrun.conf; sudo install -m 0644 $t/nginx/dryrun-headers.conf /etc/nginx/snippets/dryrun-headers.conf; sudo nginx -t -q && sudo systemctl reload nginx; rm -rf $t'
 echo "== upload $(ls "$SRC"/*.json | wc -l | tr -d ' ') packs"
-COPYFILE_DISABLE=1 tar --no-xattrs -C "$SRC" -czf - . 2>/dev/null | "${SSH[@]}" 'set -e; sudo install -d -o ubuntu -g www-data -m 0750 /srv/dryrun/local; rm -f /srv/dryrun/local/*.json; tar -xzf - -C /srv/dryrun/local; chmod 0640 /srv/dryrun/local/*.json'
+COPYFILE_DISABLE=1 tar --no-xattrs -C "$SRC" -czf - . 2>/dev/null | "${SSH[@]}" 'set -e; sudo install -d -o ubuntu -g www-data -m 2750 /srv/dryrun/local; rm -f /srv/dryrun/local/*.json; tar -xzf - -C /srv/dryrun/local; sudo chown ubuntu:www-data /srv/dryrun/local/*.json; sudo chmod 0640 /srv/dryrun/local/*.json'
 echo "== verify"
 ip=$(dig +short dryrun.hayaix.tech @1.1.1.1 | tail -n1)
 code=$(curl -s -o /dev/null -w '%{http_code}' ${ip:+--resolve "dryrun.hayaix.tech:443:$ip"} "$URL/judges/packs/local/index.json")
 [ "$code" = 401 ] || { echo "expected 401 without credentials, got $code"; exit 1; }
 pub=$(curl -s -o /dev/null -w '%{http_code}' ${ip:+--resolve "dryrun.hayaix.tech:443:$ip"} "$URL/packs/local/index.json")
 [ "$pub" = 404 ] || { echo "public path must not serve local packs (got $pub)"; exit 1; }
-echo "== judges' area live at $URL/judges/ (401 without credentials, public path 404)"
+if [ -f "$HOME/.config/dryrun/judges-credentials.txt" ]; then
+  u=$(grep ^user= "$HOME/.config/dryrun/judges-credentials.txt" | cut -d= -f2); pw=$(grep ^password= "$HOME/.config/dryrun/judges-credentials.txt" | cut -d= -f2)
+  auth=$(curl -s -o /dev/null -w '%{http_code}' -K - ${ip:+--resolve "dryrun.hayaix.tech:443:$ip"} "$URL/judges/packs/local/index.json" <<<"user = \"$u:$pw\"")
+  [ "$auth" = 200 ] || { echo "with credentials the packs returned $auth (expected 200)"; exit 1; }
+fi
+echo "== judges' area live at $URL/judges/ (401 without credentials, 200 with, public path 404)"

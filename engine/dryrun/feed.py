@@ -121,6 +121,11 @@ def extract_rounds(path: Path) -> list[dict]:
                 cur = dict(game=g['id'], map=g['map']['name'], round=len(g.get('segments') or []), start=t,
                            sides=sides, teams=teams, agents=agents, samples=[], contacts=[], casts=[], plant=None, winner=None,
                            plant_xy=None, op={}, loadout=loadout)
+                # The buy-end state is a full state: the authoritative record of who bought an Operator this round.
+                for tm in g['teams']:
+                    for pl in tm['players']:
+                        if _holds_operator(pl):
+                            cur['op'][pl['id']] = [0.0, 0.0]
                 t0 = t
                 continue
             if cur is None:

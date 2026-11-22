@@ -61,3 +61,22 @@ def test_restarted_feed_keeps_only_the_last_transmission(tmp_path):
     records = [env(1, 9, 'grid-started-feed'), env(2, 9, 'aborted'), env(1, 11, 'grid-started-feed'), env(2, 11, 'played')]
     path.write_bytes(zstandard.ZstdCompressor().compress('\n'.join(map(json.dumps, records)).encode()))
     assert [e['events'][0]['type'] for e in feed.envelopes(path)] == ['grid-started-feed', 'played']
+
+
+def test_operator_bought_in_the_buy_phase_is_recorded_at_round_start(tmp_path):
+    import json
+    import zstandard
+    players = lambda op: [dict(id='p1', name='a', character={'name': 'chamber'}, loadoutValue=5000,
+                               inventory={'items': [{'name': 'Operator'}] if op else []}, position={'x': 0, 'y': 0}),
+                          dict(id='p2', name='b', character={'name': 'jett'}, loadoutValue=4000, inventory={'items': []}, position={'x': 9, 'y': 9})]
+    game = lambda op: dict(id='g1', map={'name': 'lotus'}, segments=[{'teams': [{'id': 'A', 'side': 'defender'}, {'id': 'B', 'side': 'attacker'}]}],
+                           teams=[dict(id='A', side='defender', players=players(op)[:1]), dict(id='B', side='attacker', players=players(op)[1:])])
+    def env(seq, sec, typ, op=True, full=False):
+        return dict(seriesId='17', sequenceNumber=seq, occurredAt=f'2025-02-09T00:00:{sec:02d}Z',
+                    events=[dict(id=f'e{seq}', type=typ, includesFullState=full, seriesState=dict(games=[game(op)]), actor={}, target={})])
+    records = [env(1, 0, 'grid-started-feed'), env(2, 1, 'round-ended-freezetime', full=True),
+               env(3, 5, 'game-set-gameClock', op=False), env(4, 9, 'game-ended-round', op=False)]
+    path = tmp_path / 'events_17_grid.jsonl.zst'
+    path.write_bytes(zstandard.ZstdCompressor().compress('\n'.join(map(json.dumps, records)).encode()))
+    rounds = feed.extract_rounds(path)
+    assert rounds and rounds[0]['op'] == {'p1': [0.0, 0.0]}
