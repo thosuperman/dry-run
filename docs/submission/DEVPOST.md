@@ -8,7 +8,7 @@
 
 **Links**
 - Repository: https://github.com/thosuperman/dry-run (enable public access at release)
-- Live demo: *(fill in after deploying `web/dist`)*
+- Live demo: https://dryrun.hayaix.tech (synthetic data, no sign-in)
 - Video: *(fill in after upload)*
 
 ---

@@ -141,6 +141,20 @@ The strict historical self-scout sensitivity run reproduced the GC comparison bu
 A fresh run from the 41,401 usable cached rounds reproduced all 195,447 evaluated seconds in 435 held-out series. We batched the historical exposure calculation across seconds and resampled per-series loss totals for the bootstrap. Against the archived v3 artifacts, all 14 map-folds matched on feature rows, targets, selected thresholds, exclusion counts and predictions. The maximum absolute probability difference was zero. The pooled log-loss gain remained 1.3% (95% series-bootstrap interval 1.2–1.5%). This reproduction preserves the historical benchmark specification and its limitations above.
 
 
-## Known issue: two feeds with a restarted transmission (found 2026-11-22)
+## Correction: two feeds with a restarted transmission (found and re-run 2026-11-22)
 
-Two of the 857 feeds (`2855006`, `2890336`, Game Changers LATAM, no Cloud9 team) contain the series twice. An aborted session two days before the scheduled match is followed by the real match, and the sequence numbers restart at 1. The round caches used for every v3 result in this report contained both copies: 62 and 47 rounds instead of 29 and 23. The extractor now keeps only the last transmission, the one that matches the scheduled start in `series.csv`. The benchmark has not been re-run on the corrected caches. Two series out of 857 are unlikely to move the reported figures, but that is an expectation, not a measurement.
+Two of the 857 feeds (`2855006`, `2890336`, Game Changers LATAM, no Cloud9 team) contain the series twice. An aborted session two days before the scheduled match is followed by the real match, and the sequence numbers restart at 1. The round caches behind the archived v3 results held both copies: 62 and 47 rounds instead of 29 and 23. The extractor now keeps only the last transmission, the one that matches the scheduled start in `series.csv`.
+
+**Re-run on the corrected caches** (857 series, 41,344 usable rounds instead of 41,401; same scripts, only the cache changed):
+
+| | Archived v3 | Corrected |
+|---|---|---|
+| M vs B1, both folds | +1.3% (CI 1.2 – 1.5%), log-loss difference −0.0029 | +1.4% (CI 1.2 – 1.5%), log-loss difference −0.0029 |
+| M vs B2, both folds | +0.4% (0.3 – 0.5%) | +0.4% (0.3 – 0.5%) |
+| M vs M_naive, both folds | +0.5% (0.4 – 0.6%) | +0.5% (0.4 – 0.6%) |
+| Top-10% lift | ×1.88 | ×1.88 |
+| Map-folds where M beats B1 | 13 of 14 | 13 of 14 (F2 corrode still −0.0%) |
+
+Only two map-folds changed: F2 corrode (447 → 435 evaluated rounds) and F2 sunset (337 → 314). The headline log-loss difference is unchanged at four decimals, and the skill percentage moves across a rounding boundary. Every other figure in this report keeps its archived v3 value, which is the slightly more conservative one.
+
+The Cloud9 self-scout analysis (`research/insight_c9.py`, both the retrospective and the `--as-of` method) produced identical output on the corrected caches, because neither affected series involves a Cloud9 team.

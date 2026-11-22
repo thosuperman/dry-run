@@ -283,8 +283,8 @@ function draw() {
     g.font = '600 9px ui-monospace, monospace'; g.textAlign = 'center';
     for (const { label, at } of S.spawns) {
       const [x, y] = v.toPx(...at), w = g.measureText(label).width + 10;
-      g.fillStyle = 'rgba(8,16,26,.82)'; g.fillRect(x - w / 2, y - 22, w, 14);
-      g.fillStyle = '#f0abfc'; g.fillText(label, x, y - 12);
+      g.fillStyle = 'rgba(8,16,26,.82)'; g.fillRect(x - w / 2, y + 12, w, 14);
+      g.fillStyle = '#f0abfc'; g.fillText(label, x, y + 22);
     }
     g.textAlign = 'start';
   }

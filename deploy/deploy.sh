@@ -36,15 +36,18 @@ fi
 
 REL=$(date -u +%Y%m%dT%H%M%SZ)-$(git -C "$ROOT" rev-parse --short HEAD)
 echo "== upload release $REL"
-tar -C "$DIST" -czf - . | "${SSH[@]}" "set -e; d=/srv/dryrun/releases/$REL; mkdir -p \$d; tar -xzf - -C \$d; chmod -R u=rwX,go=rX \$d"
+COPYFILE_DISABLE=1 tar --no-xattrs -C "$DIST" -czf - . 2>/dev/null | "${SSH[@]}" "set -e; d=/srv/dryrun/releases/$REL; mkdir -p \$d; tar -xzf - -C \$d; chmod -R u=rwX,go=rX \$d"
 prev=$("${SSH[@]}" 'readlink /srv/dryrun/current 2>/dev/null | sed "s#releases/##" || true')
 "${SSH[@]}" "bash -s -- $REL" <<<"$remote_switch"
 
 echo "== verify $URL"
+# Resolve through public DNS so a stale local resolver cache cannot fail (or fake) the check.
+ip=$(dig +short dryrun.hayaix.tech @1.1.1.1 | tail -n1)
+get() { curl -fsS --max-time 15 ${ip:+--resolve "dryrun.hayaix.tech:443:$ip"} "$URL$1"; }
 ok=1
-curl -fsS --max-time 15 "$URL/healthz" >/dev/null || ok=0
-curl -fsS --max-time 15 "$URL/" | grep -q '<title>Dry Run' || ok=0
-curl -fsS --max-time 15 "$URL/packs/synthetic/index.json" | grep -q '"mode": *"synthetic"' || ok=0
+get /healthz >/dev/null || ok=0
+get / | grep -q '<title>Dry Run' || ok=0
+get /packs/synthetic/index.json | grep -q '"mode": *"synthetic"' || ok=0
 if [ "$ok" = 0 ]; then
   echo "verification failed"
   if [ -n "$prev" ]; then "${SSH[@]}" "bash -s -- $prev" <<<"$remote_switch"; echo "rolled back to $prev"; fi

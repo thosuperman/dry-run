@@ -2,6 +2,8 @@
 
 **Rehearse your VALORANT execute against the opponent's real defensive rounds — before match day.**
 
+**Live demo: [dryrun.hayaix.tech](https://dryrun.hayaix.tech)** (synthetic data, no sign-in). Deployment details: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 A coach draws the plan: each player's route, pace, holds and timing. Dry Run replays it second by second against the selected archive of opponent defensive rounds on that map. At every point of the route it asks one question: *was one of their defenders already within 8 m, or standing where fights on this map are repeatedly fought from with a line to this spot?* It answers with how often that happened, a 95% interval, and the actual rounds behind the number.
 
 Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1 (VALORANT / Game Changers tactical scouting).

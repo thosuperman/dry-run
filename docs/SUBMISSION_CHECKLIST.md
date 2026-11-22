@@ -16,7 +16,7 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 | 1 | Build or significantly update a working application using at least one JetBrains tool | Dry Run, started 2026-11-21 (after the Nov 17 opening) | ✅ app · ✅ IntelliJ IDEA used: runners, debugger, inspections; logged in `docs/JETBRAINS.md` · 🟡 owner adds IDE screenshots |
 | 2 | Public repo (GitHub, GitLab or Bitbucket) with all source, assets and run instructions | github.com/thosuperman/dry-run (private, pushed 2026-11-21), README | ✅ pushed · 🟡 **switch to public before submitting** |
 | 3 | Open-source LICENSE at the root, detected by GitHub | `LICENSE` (MIT) | ✅ file · ✅ GitHub detects MIT |
-| 4 | Working demo link (website) or judge-accessible build | `web/dist` (static, synthetic only); local GRID mode documented | 🟡 deploy, e.g. Cloudflare Pages or GitHub Pages; free for judges until judging ends |
+| 4 | Working demo link (website) or judge-accessible build | https://dryrun.hayaix.tech (AWS Lightsail, static synthetic build, HTTPS); `docs/DEPLOYMENT.md` | ✅ live since 2026-11-22; full journey, reboot and crash recovery verified; USD 7/month until deleted after judging |
 | 5 | Text description: features, plus which JetBrains tools did what | `docs/submission/DEVPOST.md` | ✅ text, including the JetBrains paragraph · 🟡 add Junie / Air only if used |
 | 6 | Methodology write-up | `DEVPOST.md` §Methodology, `docs/VALIDATION_REPORT.md` | ✅ |
 | 7 | Demo video under 3 minutes, public on YouTube, project working on its target device, no unlicensed music or third-party trademarks | `docs/submission/VIDEO.md` (storyboard, script, captions, recording steps) | ✅ recorded 96-second narrated MP4 and SRT · 🟡 upload to YouTube |
@@ -48,7 +48,7 @@ Requirements are from cloud9.devpost.com, `/details/submission-specifics` and `/
 3. Confirm no-training / no-retention settings in any AI tool that touched the data.
 4. The recorded footage uses only synthetic rounds. Obtain organizer guidance if replacing it with licensed real-match frames.
 5. ✅ Repo created (private) and pushed; licence detected; CI green. Push the local release commits and make it **public** before submitting.
-6. Deploy `web/dist` and put the URL in the README and DEVPOST.md.
+6. ✅ Deployed to https://dryrun.hayaix.tech (2026-11-22). Delete the Lightsail resources after judging (`docs/DEPLOYMENT.md`, "Stop paying for it").
 7. Upload the recorded `docs/submission/dry-run-demo.mp4` to YouTube as public, attach `demo.srt`, and add the link.
 8. Publish the AI-workflow story and add its URL.
 9. Submit on Devpost before **Jan 13 2027, 04:00 JST**.

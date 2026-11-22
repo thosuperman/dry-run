@@ -48,14 +48,13 @@ A UI redesign landed in 9 commits (`b19a384`..`445c214`): a guided demo, a stres
 - Production build and `dist/dry-run.html` contain only synthetic packs; the demo video uses synthetic rounds only.
 - Every link cited in `docs/RESEARCH.md` resolves (two sites block automated requests with 403).
 - **Real feeds against the new feed validation:** 855 of 857 passed. The other two (`2855006`, `2890336`, both Game Changers LATAM) were rejected outright. Each file holds the series twice: the feed restarts at sequence 1 two days before the scheduled match with an aborted session, then carries the real match. Before the validation existed, the pipeline cached both copies (62 and 47 rounds instead of 29 and 23). Fix: a clean restart (sequence 1 with `grid-started-feed`) keeps only the last transmission; anything else out of order is still an error. Both series now extract 29 and 23 rounds, matching the real matches, and an unaffected series is byte-identical. The round-cache key moved to v2, so the next `dryrun extract` rebuilds every cache.
-- **Not re-run:** the archived v3 benchmark and the Cloud9 insight were computed with the doubled rounds of those two series (2 of 857; neither involves Cloud9). The effect should be negligible, but it has not been measured. See the known issue in `VALIDATION_REPORT.md`.
+- **Re-run 2026-11-22:** the benchmark on corrected caches gives M vs B1 +1.4% (CI 1.2–1.5%, the same −0.0029 log-loss difference as v3), B2 +0.4%, lift ×1.88, 13 of 14 map-folds. Both Cloud9 insight methods produce identical output. Details in `VALIDATION_REPORT.md`, "Correction".
 
 **Not changed, on purpose:** the README screenshots and the demo video predate these fixes. The only visible difference in the synthetic workspace is the attack-start label, so they still represent the app.
 
 **Resume here next session**
 
 - Push the local commits (`main` is ahead of `origin/main`), then the owner actions in `docs/SUBMISSION_CHECKLIST.md`: make the repo public, deploy `web/dist`, upload the video, publish `docs/submission/AI_WORKFLOW.md`, submit on Devpost before Jan 13 2027 04:00 JST.
-- Optional: re-run the benchmark and the Cloud9 insight on the v2 caches to close the known issue.
 - Local packs still use the legacy file names and have no provenance block. Rebuild them with the current CLI (`extract`, `packs`, `own` for each perspective) before using local mode for anything shown to others.
 
 ## 2026-11-21 (day 2, evening): model v3, IntelliJ IDEA, honest re-run
