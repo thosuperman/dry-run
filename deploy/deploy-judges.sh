@@ -1,7 +1,7 @@
 #!/bin/bash
 # Publish the GRID-derived packs to the judges-only area (https://dryrun.hayaix.tech/judges/, HTTP basic auth).
 #   deploy/deploy-judges.sh            upload web/public/packs/local/*.json and update nginx
-#   deploy/deploy-judges.sh --password set or rotate the judges' password (prompts on the server's terminal)
+#   deploy/deploy-judges.sh --password set or rotate the judges' password (prompts, or DRYRUN_JUDGES_USER/_PASSWORD)
 # The packs never go into git or into the public build; they live only in /srv/dryrun/local on the server.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -12,7 +12,10 @@ SRC=$ROOT/web/public/packs/local
 URL=https://dryrun.hayaix.tech
 
 if [ "${1:-}" = --password ]; then
-  read -r -p "Judges' user name: " user; read -r -s -p "Password: " pass; echo
+  # Non-interactive: DRYRUN_JUDGES_USER and DRYRUN_JUDGES_PASSWORD; otherwise prompt.
+  user=${DRYRUN_JUDGES_USER:-}; pass=${DRYRUN_JUDGES_PASSWORD:-}
+  [ -n "$user" ] || read -r -p "Judges' user name: " user
+  [ -n "$pass" ] || { read -r -s -p "Password: " pass; echo; }
   hash=$(openssl passwd -apr1 "$pass")
   printf '%s:%s\n' "$user" "$hash" | "${SSH[@]}" 'sudo install -m 0640 -o root -g www-data /dev/stdin /etc/nginx/dryrun-judges.htpasswd && sudo nginx -t -q && sudo systemctl reload nginx'
   echo "judges' password set for user $user"; exit 0

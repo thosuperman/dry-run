@@ -23,11 +23,13 @@ def P(*a):
 
 date = {r['series_id']: r['scheduled_start'][:10] for r in csv.DictReader(open(f'{D}/val/series.csv'))}
 event = {r['series_id']: r['event'] for r in csv.DictReader(open(f'{D}/val/series.csv'))}
+# Games in series GRID marked valid=false (feed problems, duplicated sessions) are excluded, as the organizers advise.
+invalid = {r['game_id'] for r in csv.DictReader(open(f'{D}/meta/games.csv')) if r.get('session_valid', 'True') == 'False'}
 rounds = []
 for f in glob.glob(os.path.join(CACHE, '*.pkl')):
     sid = os.path.basename(f)[:-4]
     for r in pickle.load(open(f, 'rb')):
-        if not r.get('end') or len(r['samples']) < 3: continue
+        if not r.get('end') or len(r['samples']) < 3 or r['game'] in invalid: continue
         r['sid'] = sid; r['date'] = date.get(sid, '9999')
         r['att'] = [p for p, tm in r['teams'].items() if r['sides'].get(tm) == 'attacker']
         r['dfn'] = [p for p, tm in r['teams'].items() if r['sides'].get(tm) == 'defender']
