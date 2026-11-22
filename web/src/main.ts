@@ -11,10 +11,10 @@ interface CurvePoint { s: number; caught: number; lo: number; hi: number }
 type Ev = ReturnType<typeof evidence>[number];
 interface Eval { combined: SecondResult[]; perRoute: SecondResult[][]; curve: CurvePoint[]; ev: Ev[]; end: number }
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const mapCv = $<HTMLCanvasElement>('map'), chartCv = $<HTMLCanvasElement>('chart'), scrub = $<HTMLInputElement>('scrub');
-const planSel = $<HTMLSelectElement>('planSel'), cmpSel = $<HTMLSelectElement>('cmpSel'), freshBox = $<HTMLInputElement>('fFresh');
-const playBtn = $('play'), helpDlg = $('helpDlg');
+const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const mapCv = byId<HTMLCanvasElement>('map'), chartCv = byId<HTMLCanvasElement>('chart'), scrub = byId<HTMLInputElement>('scrub');
+const planSel = byId<HTMLSelectElement>('planSel'), cmpSel = byId<HTMLSelectElement>('cmpSel'), freshBox = byId<HTMLInputElement>('fFresh');
+const playBtn = byId('play'), helpDlg = byId('helpDlg');
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -34,7 +34,7 @@ const S = {
 const plan = () => S.plans.find(p => p.id === S.planId)!;
 const cmpPlan = () => S.plans.find(p => p.id === S.cmpId) ?? null;
 
-function toast(msg: string) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout((toast as any).h); (toast as any).h = setTimeout(() => (t.hidden = true), 2200); }
+function toast(msg: string) { const t = byId('toast'); t.textContent = msg; t.hidden = false; clearTimeout((toast as any).h); (toast as any).h = setTimeout(() => (t.hidden = true), 2200); }
 
 // ================= loading =================
 async function readPackFile(path: string) {
@@ -49,7 +49,7 @@ async function readPackFile(path: string) {
 }
 
 async function loadIndex() {
-  const sel = $<HTMLSelectElement>('pack'); sel.innerHTML = '';
+  const sel = byId<HTMLSelectElement>('pack'); sel.innerHTML = '';
   // Production builds never contain local packs (the build strips them), so only the dev server looks for them.
   const sources = [['synthetic', 'Synthetic demo (public)'], ['local', 'GRID data (local, restricted)']] as const;
   for (const [dir, label] of import.meta.env.DEV ? sources : sources.slice(0, 1)) {
@@ -71,7 +71,7 @@ async function loadIndex() {
 }
 
 async function loadPack(path: string) {
-  stopPlay(); $('guide').hidden = true; $('runStatus').textContent = 'Historical review';
+  stopPlay(); byId('guide').hidden = true; byId('runStatus').textContent = 'Historical review';
   overlay('Loading opponent rounds…');
   try {
     const pack = await readPackFile(path) as Pack;
@@ -86,7 +86,7 @@ async function loadPack(path: string) {
   const xs = S.cells.map(c => c[0]), ys = S.cells.map(c => c[1]);
   const pad = 6 * CELL;
   S.bounds = { minx: Math.min(...xs) - pad, miny: Math.min(...ys) - pad, maxx: Math.max(...xs) + pad, maxy: Math.max(...ys) + pad }; S.floor = null;
-  camera.reset(); cursor = null; $('focus').textContent = '';
+  camera.reset(); cursor = null; byId('focus').textContent = '';
   // Orientation from recorded data only: attackers are held in spawn until 0:00, so our own recorded rounds show
   // where an attack starts. (Defenders set up during the buy phase, so their 0:00 positions are not a spawn.)
   const atkAt0 = (p.own?.rounds ?? []).flatMap(o => (o.x[0] ?? []).flatMap((x, k) => x > -1e8 ? [[x, o.y[0][k]] as [number, number]] : []));
@@ -94,22 +94,22 @@ async function loadPack(path: string) {
   for (const q of atkAt0) { const key = `${Math.round(q[0] / 1000)},${Math.round(q[1] / 1000)}`; bins.set(key, [...(bins.get(key) ?? []), q]); }
   const top = [...bins.values()].sort((a, b) => b.length - a.length)[0];
   S.spawns = top && atkAt0.length >= 10 ? [{ label: 'ATTACK START', at: [top.reduce((s, q) => s + q[0], 0) / top.length, top.reduce((s, q) => s + q[1], 0) / top.length] }] : [];
-  $('mapName').textContent = p.map.name;
+  byId('mapName').textContent = p.map.name;
   scrub.max = String(p.seconds - 1);
-  const chip = $('mode'); chip.textContent = p.mode === 'synthetic' ? 'SYNTHETIC DEMO DATA' : 'LOCAL GRID DATA · RESTRICTED';
+  const chip = byId('mode'); chip.textContent = p.mode === 'synthetic' ? 'SYNTHETIC DEMO DATA' : 'LOCAL GRID DATA · RESTRICTED';
   chip.className = `chip ${p.mode === 'synthetic' ? 'synthetic' : 'local'}`;
-  $('notice').textContent = p.notice;
+  byId('notice').textContent = p.notice;
   const note = p.patch_notes?.at(-1);
-  $('fFreshWrap').hidden = !note; if (note) $('fFreshLabel').textContent = `Only rounds from patch ${note.patch} on`;
+  byId('fFreshWrap').hidden = !note; if (note) byId('fFreshLabel').textContent = `Only rounds from patch ${note.patch} on`;
   S.filters.fresh = false; freshBox.checked = false;
   const saved = loadPlans(path);
   S.plans = saved ?? (p.mode === 'synthetic' ? SYNTHETIC_PRESETS.map(x => clonePlan(x, x.name)) : [newPlan('Plan A')]);
   S.planId = S.plans[0].id; S.cmpId = ''; guidePlans = null; S.hist.clear(); S.own = null; S.ownSel = -1;
-  $('tab-self').hidden = !p.own?.rounds.length;
+  byId('tab-self').hidden = !p.own?.rounds.length;
   overlay(null); renderPlanControls(); recompute(); setT(0); showPanel('read');
 }
 
-function overlay(html: string | null) { const o = $('mapOverlay'); o.hidden = !html; if (html) o.innerHTML = html; }
+function overlay(html: string | null) { const o = byId('mapOverlay'); o.hidden = !html; if (html) o.innerHTML = html; }
 
 // ================= compute =================
 function filteredRounds(p: Pack): HistRound[] {
@@ -142,14 +142,14 @@ function recompute() {
   if (S.A && S.B) { const h = Math.min(S.A.end, S.B.end, DEFAULT_ABSTAIN.weakAfter - 1);
     S.cmp = compare(observedOutcomes(S.A.combined, S.rounds, h), observedOutcomes(S.B.combined, S.rounds, h), h); } else S.cmp = null;
   renderRouteBar(); renderRead(); renderEvidence(); renderCompare(); draw();
-  $<HTMLButtonElement>('stress').disabled = !plan().routes.some(r => r.pts.length >= 2);
-  $<HTMLButtonElement>('undo').disabled = !S.hist.canUndo; $<HTMLButtonElement>('redo').disabled = !S.hist.canRedo;
+  byId<HTMLButtonElement>('stress').disabled = !plan().routes.some(r => r.pts.length >= 2);
+  byId<HTMLButtonElement>('undo').disabled = !S.hist.canUndo; byId<HTMLButtonElement>('redo').disabled = !S.hist.canRedo;
 }
 const recomputeSoon = () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; recompute(); }); };
 function mutate(fn: () => void, record = true) {
   if (!S.pack || !S.plans.length) return;                 // ignore edits while a pack is loading
   if (record) S.hist.record(S.plans);
-  $('runStatus').textContent = 'Plan updated';
+  byId('runStatus').textContent = 'Plan updated';
   fn(); plan().updated = Date.now(); savePlans(S.packPath, S.plans); recompute();
 }
 
@@ -164,22 +164,22 @@ function renderPlanControls() {
 }
 planSel.onchange = e => { S.planId = (e.target as HTMLSelectElement).value; if (S.cmpId === S.planId) S.cmpId = ''; S.active = 0; S.sel = null; renderPlanControls(); recompute(); };
 cmpSel.onchange = e => { S.cmpId = (e.target as HTMLSelectElement).value; if (S.cmpId) showPanel('compare'); recompute(); };
-$('planNew').onclick = () => mutate(() => { const p = newPlan(`Plan ${String.fromCharCode(65 + S.plans.length % 26)}`); S.plans.push(p); S.planId = p.id; S.active = 0; renderPlanControls(); });
-$('planDup').onclick = () => mutate(() => { const c = clonePlan(plan()); S.plans.push(c); S.cmpId = S.planId; S.planId = c.id; renderPlanControls(); toast('Duplicated — now comparing against the original'); showPanel('compare'); });
-$('planDel').onclick = () => {
+byId('planNew').onclick = () => mutate(() => { const p = newPlan(`Plan ${String.fromCharCode(65 + S.plans.length % 26)}`); S.plans.push(p); S.planId = p.id; S.active = 0; renderPlanControls(); });
+byId('planDup').onclick = () => mutate(() => { const c = clonePlan(plan()); S.plans.push(c); S.cmpId = S.planId; S.planId = c.id; renderPlanControls(); toast('Duplicated — now comparing against the original'); showPanel('compare'); });
+byId('planDel').onclick = () => {
   if (S.plans.length === 1) { toast('Keep at least one plan'); return; }
   mutate(() => { S.plans = S.plans.filter(p => p.id !== S.planId); S.planId = S.plans[0].id; if (!S.plans.some(p => p.id === S.cmpId)) S.cmpId = ''; renderPlanControls(); });
   toast('Plan deleted — undo with Ctrl/⌘ Z');
 };
-$('planRename').onclick = () => {
-  const inp = $<HTMLInputElement>('planName'), sel = $<HTMLSelectElement>('planSel');
+byId('planRename').onclick = () => {
+  const inp = byId<HTMLInputElement>('planName'), sel = byId<HTMLSelectElement>('planSel');
   inp.value = plan().name; inp.hidden = false; sel.hidden = true; inp.focus(); inp.select();
   const done = (save: boolean) => { if (inp.hidden) return; inp.hidden = true; sel.hidden = false;
     if (save && inp.value.trim()) mutate(() => { plan().name = inp.value.trim(); renderPlanControls(); }); };
   inp.onkeydown = e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
   inp.onblur = () => done(true);
 };
-$('undo').onclick = () => undoRedo(false); $('redo').onclick = () => undoRedo(true);
+byId('undo').onclick = () => undoRedo(false); byId('redo').onclick = () => undoRedo(true);
 function undoRedo(redo: boolean) {
   const v = redo ? S.hist.redo(S.plans) : S.hist.undo(S.plans); if (!v) return;
   S.plans = v; if (!S.plans.some(p => p.id === S.planId)) S.planId = S.plans[0].id;
@@ -189,7 +189,7 @@ function undoRedo(redo: boolean) {
 
 // ================= route bar =================
 function renderRouteBar() {
-  const bar = $('routebar'), pl = plan(); bar.innerHTML = '';
+  const bar = byId('routebar'), pl = plan(); bar.innerHTML = '';
   pl.routes.forEach((r, i) => {
     const b = document.createElement('button'); b.className = `player ${i === S.active ? 'on' : ''}`;
     const first = S.A?.perRoute[i]?.find(x => !x.abstain && x.share !== null && x.share >= 0.5);
@@ -288,8 +288,8 @@ function draw() {
     }
     g.textAlign = 'start';
   }
-  $('zoomLevel').textContent = Math.round(camera.zoom * 100) + '%';
-  $('mapContext').textContent = S.focus >= 0 ? 'Selected round replay' : density ? 'Observed defender density' : 'Historical defense · planned attack';
+  byId('zoomLevel').textContent = Math.round(camera.zoom * 100) + '%';
+  byId('mapContext').textContent = S.focus >= 0 ? 'Selected round replay' : density ? 'Observed defender density' : 'Historical defense · planned attack';
   const s = S.t, res = S.A?.combined[s];
   if (density && S.focus < 0) {
     const bins = new Map<number, number>();
@@ -394,7 +394,7 @@ function draw() {
     g.strokeStyle = '#b8ecff'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x + 10, y); g.moveTo(x, y - 10); g.lineTo(x, y + 10); g.stroke();
   }
-  const marker = $('encounter');
+  const marker = byId('encounter');
   const warning = firstWarning();
   marker.hidden = !warning || S.focus >= 0;
   if (warning && s === warning.s && Number.isFinite(warning.x)) {
@@ -505,7 +505,7 @@ function drawCurve(cv: HTMLCanvasElement, curves: { c: CurvePoint[]; color: stri
 const firstWarning = () => S.A?.combined.find(r => !r.abstain && !r.weak && r.share !== null && r.share >= 0.5);
 
 function renderRead() {
-  const el = $('panel-read'), p = S.pack!, pl = plan(), A = S.A;
+  const el = byId('panel-read'), p = S.pack!, pl = plan(), A = S.A;
   const head = `<div class="eyebrow">${esc(p.team.name)} defending ${esc(p.map.name)} · ${S.rounds.length} rounds in view</div>`;
   if (S.rounds.length < p.min_rounds) {
     el.innerHTML = `${head}<div class="big abstain">Not enough history</div><p>Only ${S.rounds.length} of their defensive rounds match the current filters. Dry Run needs at least ${p.min_rounds} before it reports anything. Widen the evidence filters.</p>`; return;
@@ -552,7 +552,7 @@ function renderRead() {
     if (stale) notes.push(`<li class="warnline"><b>Evidence freshness.</b> ${stale} of ${S.rounds.length} rounds predate patch ${esc(pn.patch)} (${esc(pn.status ?? 'recorded change')}: ${esc(pn.change)}). Possible relevance only: utility timings in those rounds may not repeat. <a href="#" id="freshLink">Use only newer rounds</a></li>`); }
 
   el.innerHTML = `${head}${big}${sensitivity}${curve}<ul class="players">${players}</ul>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}<button id="brief">Download preparation brief</button>`;
-  $('brief').onclick = () => {
+  byId('brief').onclick = () => {
     const dataLabel = p.mode === 'synthetic' ? 'Synthetic demonstration data' : 'Restricted GRID data · local use only';
     const dates = S.rounds.map(r => r.date).filter(Boolean).sort();
     const schedule = pl.routes.filter(r => r.pts.length >= 2).map(r =>
@@ -581,19 +581,19 @@ function renderRead() {
     const link = document.createElement('a'); link.href = url; link.download = 'dry-run-preparation.txt'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  if (last) drawCurve($<HTMLCanvasElement>('curveA'), [{ c: A.curve, color: '#4aa8ff', label: pl.name }]);
+  if (last) drawCurve(byId<HTMLCanvasElement>('curveA'), [{ c: A.curve, color: '#4aa8ff', label: pl.name }]);
   const fl = document.getElementById('freshLink'); if (fl) fl.onclick = e => { e.preventDefault(); freshBox.checked = true; S.filters.fresh = true; recompute(); showPanel('evidence'); };
 }
 
 // ================= Evidence panel =================
 function renderEvidence() {
-  const ol = $('evidence'); ol.innerHTML = '';
+  const ol = byId('evidence'); ol.innerHTML = '';
   const ev = S.A?.ev ?? [];
   const n = (k: Ev['kind']) => ev.filter(e => e.kind === k).length;
-  $('cSup').textContent = ev.length ? String(n('supports')) : ''; $('cCon').textContent = ev.length ? String(n('contradicts')) : ''; $('cUnc').textContent = ev.length ? String(n('unclear')) : '';
-  $('evCount').textContent = ev.length ? String(ev.length) : '';
-  $('evSummary').textContent = S.pack ? `Showing ${S.rounds.length} of ${S.pack.history.length} defensive rounds (${S.rounds[0]?.date ?? '—'} to ${S.rounds.at(-1)?.date ?? '—'}).` : '';
-  if (!S.A) { ol.innerHTML = `<li class="empty">${S.rounds.length < (S.pack?.min_rounds ?? 0) ? 'Too few rounds match the filters.' : 'Draw a route to see the rounds behind every number.'}</li>`; $('roundDetail').hidden = true; return; }
+  byId('cSup').textContent = ev.length ? String(n('supports')) : ''; byId('cCon').textContent = ev.length ? String(n('contradicts')) : ''; byId('cUnc').textContent = ev.length ? String(n('unclear')) : '';
+  byId('evCount').textContent = ev.length ? String(ev.length) : '';
+  byId('evSummary').textContent = S.pack ? `Showing ${S.rounds.length} of ${S.pack.history.length} defensive rounds (${S.rounds[0]?.date ?? '—'} to ${S.rounds.at(-1)?.date ?? '—'}).` : '';
+  if (!S.A) { ol.innerHTML = `<li class="empty">${S.rounds.length < (S.pack?.min_rounds ?? 0) ? 'Too few rounds match the filters.' : 'Draw a route to see the rounds behind every number.'}</li>`; byId('roundDetail').hidden = true; return; }
   const pn = S.pack!.patch_notes?.at(-1), stale = new Set(pn ? staleRounds(S.rounds, pn.patch) : []);
   const list = ev.filter(e => e.kind === S.evTab).sort((a, b) => (a.first?.s ?? 999) - (b.first?.s ?? 999) || b.round.date.localeCompare(a.round.date));
   if (!list.length) ol.innerHTML = `<li class="empty">No rounds in this group.</li>`;
@@ -608,18 +608,18 @@ function renderEvidence() {
     }); }
     li.tabIndex = 0;
     li.onclick = () => focusRound(e.index, e.first?.s);
-    li.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); li.click(); $('evidence').querySelector<HTMLElement>('li.on')?.focus(); } };
+    li.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); li.click(); byId('evidence').querySelector<HTMLElement>('li.on')?.focus(); } };
     ol.appendChild(li);
   }
   renderDetail();
 }
 function focusRound(i: number, at?: number) {
   S.focus = S.focus === i ? -1 : i; if (S.focus >= 0 && at !== undefined) setT(at);
-  const h = S.rounds[S.focus]; $('focus').textContent = h ? `Replaying one round: vs ${h.vs}, ${h.date} (Esc to exit)` : '';
+  const h = S.rounds[S.focus]; byId('focus').textContent = h ? `Replaying one round: vs ${h.vs}, ${h.date} (Esc to exit)` : '';
   renderEvidence(); draw();
 }
 function renderDetail() {
-  const box = $('roundDetail'), h = S.rounds[S.focus]; if (!h || !S.A) { box.hidden = true; return; }
+  const box = byId('roundDetail'), h = S.rounds[S.focus]; if (!h || !S.A) { box.hidden = true; return; }
   const e = S.A.ev[S.focus], w = 100 / Math.max(h.until, S.A.end, 1);
   const mark = (s: number | null | undefined, cls: string, label: string) => s == null ? '' : `<span class="mk ${cls}" style="left:${Math.min(100, s * w)}%" title="${label} ${fmt(s)}"></span>`;
   box.hidden = false;
@@ -630,7 +630,7 @@ function renderDetail() {
 
 // ================= Compare panel =================
 function renderCompare() {
-  const el = $('panel-compare'), A = S.A, B = S.B, c = S.cmp, a = plan(), b = cmpPlan();
+  const el = byId('panel-compare'), A = S.A, B = S.B, c = S.cmp, a = plan(), b = cmpPlan();
   if (!b) { el.innerHTML = `<div class="big">Compare two plans</div><p>Pick a plan in <b>Compare with</b>, or press <b>Duplicate</b> and edit the copy. Both plans are tested on the <i>same</i> historical rounds.</p>`; return; }
   if (!A || !B || !c) { el.innerHTML = `<div class="big abstain">Nothing to compare yet</div><p>Both plans need a route with at least two waypoints.</p>`; return; }
   const shareAt = (E: Eval) => { const r = E.combined.filter(x => x.s <= c.horizon && x.share !== null && !x.abstain); return r.length ? Math.max(...r.map(x => x.share!)) : null; };
@@ -657,8 +657,8 @@ function renderCompare() {
     }
     return runs;
   }
-  drawCurve($<HTMLCanvasElement>('curveAB'), [...segments(A, '#4aa8ff', a.name), ...segments(B, '#ffb547', b.name)]);
-  const dl = $('discList');
+  drawCurve(byId<HTMLCanvasElement>('curveAB'), [...segments(A, '#4aa8ff', a.name), ...segments(B, '#ffb547', b.name)]);
+  const dl = byId('discList');
   const disc = c.rounds.filter(r => r.a !== r.b);
   if (!disc.length) dl.innerHTML = '<li class="empty">The plans agree on every compared round.</li>';
   for (const r of disc.slice(0, 40)) { const h = S.rounds[r.index], li = document.createElement('li');
@@ -668,7 +668,7 @@ function renderCompare() {
 
 // ================= Self-scout panel =================
 function renderSelf() {
-  const el = $('panel-self'), p = S.pack!;
+  const el = byId('panel-self'), p = S.pack!;
   if (!p.own?.rounds.length) { el.innerHTML = '<div class="big">No own rounds in this pack</div>'; return; }
   if (!S.own) S.own = p.own.rounds.map(o => scoutOwn(p, S.vis, o));
   const R = S.own, ev = R.filter(r => r.peak !== null), fl = ev.filter(r => r.flag !== null);
@@ -685,7 +685,7 @@ function renderSelf() {
       <tr><th>a spot their history does not show</th><td>${sur.length}</td><td>${rate(sur, r => r.round.opening)}</td><td>${rate(sur, r => r.round.won)}</td></tr></table>
     <p class="small muted">Descriptive counts from a small sample, not a test. ${p.mode === 'synthetic' ? 'Synthetic data: this illustrates the workflow only.' : 'In the offline Cloud9 analysis the expected-versus-surprise split was not significant, and its direction reversed under a time-ordered check (docs/INSIGHT_C9.md).'} Use it to pick rounds for VOD review.</p>
     <div class="sub-h">Your rounds (earliest flag first) · click to show · load to edit</div><ol class="evidence" id="ownList"></ol>`;
-  const ol = $('ownList');
+  const ol = byId('ownList');
   const order = R.map((r, i) => ({ r, i })).sort((a, b) => (a.r.flag ?? 999) - (b.r.flag ?? 999));
   for (const { r, i } of order) {
     const o = r.round, li = document.createElement('li');
@@ -713,7 +713,7 @@ function showPanel(name: string) {
     b.classList.toggle('on', b.dataset.panel === name);
     b.setAttribute('aria-selected', String(b.dataset.panel === name));
   });
-  for (const p of ['read', 'evidence', 'compare', 'self']) $(`panel-${p}`).hidden = p !== name;
+  for (const p of ['read', 'evidence', 'compare', 'self']) byId(`panel-${p}`).hidden = p !== name;
   if (name === 'read') renderRead(); if (name === 'compare') renderCompare(); if (name === 'self') renderSelf();
   draw();
 }
@@ -734,10 +734,10 @@ for (const tab of tabs) {
 document.querySelectorAll<HTMLButtonElement>('.tabs.sub button').forEach(b => (b.onclick = () => {
   document.querySelectorAll('.tabs.sub button').forEach(x => x.classList.remove('on')); b.classList.add('on'); S.evTab = b.dataset.ev as Ev['kind']; renderEvidence();
 }));
-$<HTMLSelectElement>('fRecency').onchange = e => { S.filters.recency = (e.target as HTMLSelectElement).value; S.focus = -1; recompute(); };
-$<HTMLSelectElement>('fOutcome').onchange = e => { S.filters.outcome = (e.target as HTMLSelectElement).value; S.focus = -1; recompute(); };
+byId<HTMLSelectElement>('fRecency').onchange = e => { S.filters.recency = (e.target as HTMLSelectElement).value; S.focus = -1; recompute(); };
+byId<HTMLSelectElement>('fOutcome').onchange = e => { S.filters.outcome = (e.target as HTMLSelectElement).value; S.focus = -1; recompute(); };
 freshBox.onchange = e => { S.filters.fresh = (e.target as HTMLInputElement).checked; S.focus = -1; recompute(); };
-function setT(s: number) { S.t = Math.max(0, Math.min(Number(scrub.max), Math.round(s))); scrub.value = String(S.t); $('clock').textContent = fmt(S.t); draw(); }
+function setT(s: number) { S.t = Math.max(0, Math.min(Number(scrub.max), Math.round(s))); scrub.value = String(S.t); byId('clock').textContent = fmt(S.t); draw(); }
 scrub.oninput = () => setT(Number(scrub.value));
 let playback = 0;
 function stopPlay() {
@@ -758,32 +758,32 @@ function playTo(end: number, loop: boolean) {
   }, 220);
 }
 playBtn.onclick = () => S.playing ? stopPlay() : playTo(Number(scrub.max), true);
-$('helpBtn').onclick = () => { helpDlg.hidden = false; $('helpClose').focus(); };
-$('helpClose').onclick = () => { helpDlg.hidden = true; $('helpBtn').focus(); };
+byId('helpBtn').onclick = () => { helpDlg.hidden = false; byId('helpClose').focus(); };
+byId('helpClose').onclick = () => { helpDlg.hidden = true; byId('helpBtn').focus(); };
 
 const zoomMap = (factor: number, at?: readonly [number, number]) => {
   const { w, h } = view();
   camera.zoomAt(factor, at?.[0] ?? w / 2, at?.[1] ?? h / 2, w, h);
   draw();
 };
-$('zoomIn').onclick = () => zoomMap(1.25);
-$('zoomOut').onclick = () => zoomMap(.8);
-$('resetView').onclick = () => { camera.reset(); draw(); };
+byId('zoomIn').onclick = () => zoomMap(1.25);
+byId('zoomOut').onclick = () => zoomMap(.8);
+byId('resetView').onclick = () => { camera.reset(); draw(); };
 mapCv.addEventListener('wheel', e => {
   if (!e.ctrlKey && !e.metaKey) return;
   e.preventDefault(); zoomMap(e.deltaY < 0 ? 1.12 : 1 / 1.12, evPos(e));
 }, { passive: false });
-$('density').onclick = () => { density = !density; $('density').setAttribute('aria-pressed', String(density)); draw(); };
-$('lines').onclick = () => { links = !links; $('lines').setAttribute('aria-pressed', String(links)); draw(); };
+byId('density').onclick = () => { density = !density; byId('density').setAttribute('aria-pressed', String(density)); draw(); };
+byId('lines').onclick = () => { links = !links; byId('lines').setAttribute('aria-pressed', String(links)); draw(); };
 
 function expandMap() {
   const expanded = document.querySelector('.stage')!.classList.toggle('expanded');
-  $('mapFull').setAttribute('aria-pressed', String(expanded));
-  $('mapFull').textContent = expanded ? 'Collapse' : 'Expand';
+  byId('mapFull').setAttribute('aria-pressed', String(expanded));
+  byId('mapFull').textContent = expanded ? 'Collapse' : 'Expand';
   draw();
 }
-$('mapFull').onclick = expandMap;
-$('encounter').onclick = () => {
+byId('mapFull').onclick = expandMap;
+byId('encounter').onclick = () => {
   const warning = firstWarning();
   if (!warning) return;
   stopPlay(); setT(warning.s);
@@ -828,24 +828,24 @@ async function stressTest() {
   const controls = document.querySelector<HTMLElement>('.controls')!;
   const stage = document.querySelector<HTMLElement>('.stage')!;
   controls.inert = stage.inert = true;
-  $('runStatus').textContent = 'Checking historical rounds…';
-  $('runStatus').classList.add('processing');
+  byId('runStatus').textContent = 'Checking historical rounds…';
+  byId('runStatus').classList.add('processing');
   try {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    S.focus = -1; $('focus').textContent = '';
+    S.focus = -1; byId('focus').textContent = '';
     recompute(); showPanel('read');
     const warning = firstWarning();
-    $('runStatus').textContent = S.A ? 'Stress test complete' : 'Insufficient evidence';
+    byId('runStatus').textContent = S.A ? 'Stress test complete' : 'Insufficient evidence';
     if (warning && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setT(Math.max(0, warning.s - 5));
       playTo(warning.s, false);
     } else setT(warning?.s ?? 0);
   } finally {
     running = false; controls.inert = stage.inert = false;
-    $('runStatus').classList.remove('processing');
+    byId('runStatus').classList.remove('processing');
   }
 }
-$('stress').onclick = () => void stressTest();
+byId('stress').onclick = () => void stressTest();
 
 const demoSteps = [
   ['Run the timed opening against 48 synthetic defensive rounds. Try editing any waypoint to see the read update.', 'Run stress test'],
@@ -857,17 +857,17 @@ const demoSteps = [
 let guideStep = 0;
 function renderGuide() {
   const [instruction, label] = demoSteps[guideStep];
-  $('guideText').textContent = instruction;
-  $('guideNext').textContent = label;
+  byId('guideText').textContent = instruction;
+  byId('guideNext').textContent = label;
 }
-$('demo').onclick = async () => {
-  const select = $<HTMLSelectElement>('pack');
+byId('demo').onclick = async () => {
+  const select = byId<HTMLSelectElement>('pack');
   const scenario = 'synthetic/synthetic_0.json';
   if (![...select.options].some(option => option.value === scenario)) return;
   select.value = scenario;
   if (S.packPath !== scenario) await loadPack(scenario);
   if (S.packPath !== scenario) return;
-  stopPlay(); camera.reset(); S.focus = -1; $('focus').textContent = '';
+  stopPlay(); camera.reset(); S.focus = -1; byId('focus').textContent = '';
   // Fresh presets are isolated from the user's saved plans until explicitly edited.
   const opening = S.plans.find(p => p.id === guidePlans?.opening)
     ?? clonePlan(SYNTHETIC_PRESETS[0], 'Demo · A long-lane rush');
@@ -878,21 +878,21 @@ $('demo').onclick = async () => {
   S.planId = opening.id; S.cmpId = ''; S.active = 0; S.sel = null;
   guidePlans = { opening: opening.id, alternate: alternate.id };
   S.filters = { recency: 'all', outcome: 'all', fresh: false };
-  $<HTMLSelectElement>('fRecency').value = $<HTMLSelectElement>('fOutcome').value = 'all';
+  byId<HTMLSelectElement>('fRecency').value = byId<HTMLSelectElement>('fOutcome').value = 'all';
   freshBox.checked = false; renderPlanControls(); recompute(); setT(0); showPanel('read');
-  guideStep = 0; renderGuide(); $('guide').hidden = false;
-  $('guideNext').focus();
+  guideStep = 0; renderGuide(); byId('guide').hidden = false;
+  byId('guideNext').focus();
 };
 let guidePlans: { opening: string; alternate: string } | null = null;
-$('guideClose').onclick = () => { $('guide').hidden = true; $('demo').focus(); };
-$('guideNext').onclick = async () => {
+byId('guideClose').onclick = () => { byId('guide').hidden = true; byId('demo').focus(); };
+byId('guideNext').onclick = async () => {
   if (running) return;
   if (guideStep === 0) await stressTest();
   else if (guideStep === 1) {
-    $('encounter').click();
+    byId('encounter').click();
     showPanel('evidence');
   } else if (guideStep === 2) {
-    S.focus = -1; $('focus').textContent = '';
+    S.focus = -1; byId('focus').textContent = '';
     if (guidePlans && S.plans.some(p => p.id === guidePlans!.alternate)) S.cmpId = guidePlans.alternate;
     renderPlanControls(); recompute(); showPanel('compare');
   } else if (guideStep === 3) {
@@ -902,14 +902,14 @@ $('guideNext').onclick = async () => {
     } else if (!disagreement) {
       toast('No disagreement with the current plans and filters');
     }
-  } else { $('guideClose').click(); return; }
+  } else { byId('guideClose').click(); return; }
   guideStep++;
   renderGuide();
 };
 
 window.addEventListener('keydown', e => {
   if (running || !S.pack) return;
-  if (e.key === 'Escape' && $('mapFull').getAttribute('aria-pressed') === 'true') { expandMap(); $('mapFull').focus(); return; }
+  if (e.key === 'Escape' && byId('mapFull').getAttribute('aria-pressed') === 'true') { expandMap(); byId('mapFull').focus(); return; }
   const tag = (e.target as HTMLElement).tagName; if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undoRedo(e.shiftKey); return; }
@@ -928,7 +928,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('resize', () => { S.floor = null; draw(); if (!S.pack) return; if (S.panel === 'read') renderRead(); if (S.panel === 'compare') renderCompare(); });
 window.addEventListener('error', ev => toast(`Something went wrong: ${ev.message}`));
 window.addEventListener('hashchange', () => {
-  const sel = $<HTMLSelectElement>('pack');
+  const sel = byId<HTMLSelectElement>('pack');
   let want: string;
   try { want = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   if (want !== S.packPath && [...sel.options].some(o => o.value === want)) { sel.value = want; void loadPack(want); }
