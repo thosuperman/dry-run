@@ -47,12 +47,14 @@
 </style>
 </head>
 <body>
-<div id="stage"><div id="cam"><iframe id="app" src="./#synthetic%2Fsynthetic_0.json" title="Dry Run"></iframe></div></div>
+<div id="stage"><div id="cam"><iframe id="app" title="Dry Run"></iframe></div></div>
 <div id="band"><span id="chip"></span><span id="cap"></span></div>
 <div id="card"><div class="inner" id="cardInner"></div></div>
 <div id="ptr"></div>
 <script>
   const $ = id => document.getElementById(id);
+  // ?pack=local/xyz.json opens a real-data pack (dev server only); the default is the public synthetic demo.
+  $('app').src = './#' + encodeURIComponent(new URLSearchParams(location.search).get('pack') || 'synthetic/synthetic_0.json');
   let capTimers = [];
   window.director = {
     // Captions: [[startSecondsWithinScene, text], ...], scheduled on this page's clock.

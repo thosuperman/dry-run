@@ -62,6 +62,10 @@ Moving fast with AI agents on statistics is dangerous: a confident wrong number 
 | The redesign's strict feed validation silently dropped 2 real series | Running the validation over all 857 real feeds | The final-transmission fix; the full benchmark re-run; the comparison published (`docs/VALIDATION_REPORT.md`, "Correction") |
 | A miscount in our own documentation (41 findings instead of 48) | Re-checking against the IDE output | Corrected |
 | A proposed IDE setting (`--run` for the Vitest configuration) whose effect could not be confirmed | Re-running in IDEA showed no change | Reverted instead of committing an unverified setting |
+| A product audit showed the stress test fired for nearly every plan and answered neither of the brief's example questions | Testing the live site the way a coach would | The owner approved a pivot to "scout, then stress-test": Operator and utility tendencies with counts, then the plan checked against them |
+| The hypothesis that our pipeline lost positions, and that GRID's full states would fill the gaps | Measuring real records: every partial state carries all ten positions, and full states are rare | The ~half of unobserved defender-seconds is a property of the data; it stays disclosed rather than "fixed" |
+| Operator holding windows collapsed for holders who died mid-round, and buys at the buy phase were first seen only at plants | The real-data scout view reported holder positions "observed in 0 rounds" | Holders are recorded from the buy-end full state; holding runs until death or round end. The regression test fails on the old extractor |
+| The judges' area silently fell back to synthetic data (nginx returned 403 on the packs) | A browser check with credentials | Fixed file ownership; the deploy script now verifies 200 with credentials as well as 401 without |
 
 ## Technical results the workflow produced
 

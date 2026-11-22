@@ -1,0 +1,17 @@
+{
+ "voice": "Samantha",
+ "rate": 178,
+ "scenes": [
+  {"id": "hook", "title": "", "text": "Cloud9 Game Changers meet SwimTrek Blue in the playoffs. What does their defence actually do on Lotus?"},
+  {"id": "intro", "title": "Dry Run", "text": "Dry Run scouts an opponent's defence from official GRID match data, then stress-tests your plan against it. This is real Game Changers 2026 data, in the judges' mode. The public demo runs on synthetic rounds."},
+  {"id": "operator", "title": "Operator profile", "text": "SwimTrek Blue had an Operator in {op} of their last {n} defensive rounds on Lotus. {holder}, on {agent}, held it in {hr} of them. The map shows where holders stood in the first twenty seconds, and later in the round."},
+  {"id": "utility", "title": "Utility spots", "text": "Utility next. Each spot counts the distinct rounds it was used in, with the usual player and timing. Positions are cast spots with their aim, because no feed records where utility lands."},
+  {"id": "build", "title": "Build the plan", "text": "Now the plan. Load a real Cloud9 Game Changers attack round on Lotus as an editable plan, and adjust its timing."},
+  {"id": "stress", "title": "Stress test", "text": "Run the stress test. Dry Run checks the plan against their habits, Operator lines crossed and placed utility passed, round by round, alongside every recorded defensive position."},
+  {"id": "evidence", "title": "Explainable evidence", "text": "Every number opens into evidence. Select a round, and the map replays it, with the defender and the timing."},
+  {"id": "compare", "title": "Improve the plan", "text": "Duplicate the plan, slow one player down, and compare both on the same rounds, at the same moments."},
+  {"id": "results", "title": "Validated on real data", "text": "Can you trust it? On four hundred nine held-out professional series in date order, the route model improved first-contact log loss by one point three percent over the opponent's own timing, and won thirteen of fourteen map folds."},
+  {"id": "jetbrains", "title": "Built with IntelliJ IDEA", "text": "Dry Run was built in IntelliJ IDEA: shared run configurations, the test runners, the Python debugger, inspections and refactoring. The IDE's own test run caught a bug the command line had hidden."},
+  {"id": "close", "title": "", "text": "Dry Run. Test tomorrow's strategy against yesterday's opponents."}
+ ]
+}
