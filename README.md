@@ -159,7 +159,7 @@ MIT for the code. GRID data and anything derived from it are **not** covered and
 
 [Live demo](https://dryrun.hayaix.tech) · [Demo video](submission/demo-video.mp4) · [Captions](submission/demo-video.srt) · [Methodology](submission/methodology.md) · [Technical highlights](submission/technical-highlights.md) · [Research decisions](docs/RESEARCH.md) · [AI-powered workflow story](submission/ai-workflow-case-study.md) · [Submission checklist](submission/submission-checklist.md).
 
-The Read panel exports the prepared plan's evidence summary as text. The missing-position check covers every eligible round, including unresolved positions. Local GRID briefs carry a restricted-use label.
+The Stress test panel exports the prepared plan's evidence summary as text. The missing-position check covers every eligible round, including unresolved positions. Local GRID briefs carry a restricted-use label.
 
 For new authorized offline files, rerun `dryrun extract`, then the same `packs` and `own` commands for each perspective. Extraction checks the compressed source and cached payload against a versioned SHA-256 sidecar. The first refresh rebuilds older unversioned caches. Exact replayed envelopes are skipped. A feed that restarts at sequence 1 keeps only its last transmission, and any other invalid stream identity or event order reports a file and line. Rebuild the local packs for both teams to migrate existing filenames. Keep a snapshot of the input feeds, metadata CSVs, sidecars and code revision locally to reproduce any historical run.
 
