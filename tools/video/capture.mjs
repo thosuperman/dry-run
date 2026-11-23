@@ -41,6 +41,8 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 await page.goto('http://localhost:4176/director.html');
 const app = page.frameLocator('#app');
+await app.locator('#panel-scout').filter({ hasText: 'rounds in view' }).waitFor({ timeout: 30000 });   // packs with scouting open on Scout
+await app.locator('#tab-read').click();                    // this cut tells the stress-test story
 await app.locator('#panel-read').filter({ hasText: 'rounds in view' }).waitFor();
 await sleep(800);
 
@@ -84,7 +86,8 @@ const ACTIONS = {
     await select(app.locator('#pack'), 'synthetic/synthetic_1.json');
     await sleep(1400);
     await select(app.locator('#pack'), 'synthetic/synthetic_0.json');
-    await sleep(900);
+    await sleep(600);
+    await click(app.getByRole('tab', { name: 'Stress test' }), 250);   // a pack load reopens Scout
     await click(app.getByRole('button', { name: 'New', exact: true }));
     for (const [fx, fy] of [[0.53, 0.84], [0.62, 0.8], [0.7, 0.62], [0.72, 0.42], [0.69, 0.3]]) { await clickAt(...await mapAt(fx, fy), 380); }
     await click(app.getByRole('button', { name: '+ Player' }));
@@ -123,7 +126,7 @@ const ACTIONS = {
     await page.keyboard.press('Escape');
     await d('card', `<h1>Validated on real professional data</h1>
       <div class="grid">
-        <div><div class="big">+1.3%</div><p>first-contact log loss vs the opponent's own timing, 435 held-out series in date order (95% CI 1.2–1.5%)</p></div>
+        <div><div class="big">+1.3%</div><p>first-contact log loss vs the opponent's own timing, 409 held-out series in date order (95% CI 1.1–1.5%)</p></div>
         <div><div class="big">13 / 14</div><p>map-folds where the route model beat that baseline</p></div>
         <div><div class="big">39% vs 64%</div><p>Cloud9 GC rounds won when the route crossed watched ground vs not (75 rounds, p = 0.038, exploratory)</p></div>
         <div><div class="big">0 / 10</div><p>GC rounds won when the first fight came exactly where the history expected a defender</p></div>

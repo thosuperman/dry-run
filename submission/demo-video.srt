@@ -1,112 +1,112 @@
 1
-00:00:00,933 --> 00:00:04,163
+00:00:00,974 --> 00:00:04,204
 Your opponent has patterns. Your strategy has assumptions.
 
 2
-00:00:04,163 --> 00:00:07,643
+00:00:04,204 --> 00:00:07,684
 What if you could test those assumptions before match day?
 
 3
-00:00:10,061 --> 00:00:13,871
+00:00:10,041 --> 00:00:13,851
 This is Dry Run, a between-match preparation tool for coaches.
 
 4
-00:00:13,871 --> 00:00:20,771
+00:00:13,851 --> 00:00:20,751
 You draw an attack plan, and Dry Run replays it, second by second, against the opponent's real defensive rounds.
 
 5
-00:00:20,771 --> 00:00:23,291
+00:00:20,751 --> 00:00:23,271
 The public demo runs on synthetic rounds.
 
 6
-00:00:23,291 --> 00:00:26,921
+00:00:23,271 --> 00:00:26,901
 The research behind it ran on licensed GRID match data.
 
 7
-00:00:29,124 --> 00:00:30,884
+00:00:29,102 --> 00:00:30,862
 Pick the opponent and the map.
 
 8
-00:00:30,884 --> 00:00:34,874
+00:00:30,862 --> 00:00:34,852
 Click to place waypoints, and the timing follows each player's pace.
 
 9
-00:00:34,874 --> 00:00:39,164
+00:00:34,852 --> 00:00:39,142
 Add a second player, drag a waypoint to adjust the route, and add a hold.
 
 10
-00:00:39,164 --> 00:00:41,584
+00:00:39,142 --> 00:00:41,562
 Every edit is re-evaluated instantly.
 
 11
-00:00:50,188 --> 00:00:52,168
+00:00:50,161 --> 00:00:52,141
 Now stress-test a prepared execute.
 
 12
-00:00:52,168 --> 00:01:00,488
+00:00:52,141 --> 00:01:00,461
 The timeline plays to the first moment a defender was within eight metres of the route, or held a line that fights here are repeatedly fought from.
 
 13
-00:01:00,488 --> 00:01:03,998
+00:01:00,461 --> 00:01:03,971
 Ten seconds in: twenty-one of twenty-four classifiable rounds.
 
 14
-00:01:03,998 --> 00:01:09,168
+00:01:03,971 --> 00:01:09,141
 Missing positions get their own range, and an unobserved defender never counts as safe.
 
 15
-00:01:12,255 --> 00:01:14,135
+00:01:12,216 --> 00:01:14,096
 Every number opens into evidence.
 
 16
-00:01:14,135 --> 00:01:18,365
+00:01:14,096 --> 00:01:18,326
 Caught rounds show which defender saw the route, when, and in which match.
 
 17
-00:01:18,365 --> 00:01:20,815
+00:01:18,326 --> 00:01:20,776
 Select one, and the map replays that round.
 
 18
-00:01:20,815 --> 00:01:28,145
+00:01:20,776 --> 00:01:28,106
 Rounds that stayed clear with every defender observed count against the warning, and unclear rounds are listed, not guessed.
 
 19
-00:01:31,313 --> 00:01:32,573
+00:01:31,339 --> 00:01:32,599
 Then improve the plan.
 
 20
-00:01:32,573 --> 00:01:40,283
+00:01:32,599 --> 00:01:40,309
 A slower default to the other site, judged on the same rounds at the same moments, was caught in thirteen rounds instead of forty-five.
 
 21
-00:01:40,283 --> 00:01:46,013
+00:01:40,309 --> 00:01:46,039
 An exact McNemar test covers the rounds where they disagree. Open one to see the counterexample.
 
 22
-00:01:49,874 --> 00:01:50,804
+00:01:49,899 --> 00:01:50,839
 Does it hold up?
 
 23
-00:01:50,804 --> 00:02:01,364
-On four hundred thirty-five held-out professional series, ordered by date, the route model improved first-contact log loss by one point three percent over the opponent's own timing.
+00:01:50,839 --> 00:02:01,019
+On four hundred nine held-out professional series, ordered by date, the route model improved first-contact log loss by one point three percent over the opponent's own timing.
 
 24
-00:02:01,364 --> 00:02:09,364
+00:02:01,019 --> 00:02:09,039
 For Cloud9's Game Changers roster, routes through watched ground won thirty-nine percent of rounds, against sixty-four percent otherwise.
 
 25
-00:02:09,364 --> 00:02:11,944
+00:02:09,039 --> 00:02:11,629
 An exploratory review queue, not a rule.
 
 26
-00:02:14,939 --> 00:02:22,649
+00:02:15,098 --> 00:02:22,808
 Dry Run was built in IntelliJ IDEA: shared run configurations, the test runners, the Python debugger, inspections and refactoring.
 
 27
-00:02:22,649 --> 00:02:26,699
+00:02:22,808 --> 00:02:26,858
 The IDE's own test run caught a bug the command line had hidden.
 
 28
-00:02:29,499 --> 00:02:33,619
+00:02:29,799 --> 00:02:33,919
 Dry Run. Test tomorrow's strategy against yesterday's opponents.
 
