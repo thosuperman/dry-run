@@ -51,7 +51,7 @@ GRID data and anything derived from it are blocked at four layers:
 
 ## Tested like a product
 
-- 12 engine tests (pytest), 16 unit tests including the parity test (Vitest), and 22 end-to-end browser tests (Playwright). The browser tests cover drawing, dragging, holds, undo and redo, comparison, evidence replay, filters, patch freshness, self-scout, the exported brief, an offline single-file build, responsive layouts, and resizing or switching packs mid-load.
+- 15 engine tests (pytest), 21 unit tests including the parity and scouting tests (Vitest), and 24 end-to-end browser tests (Playwright). The browser tests cover drawing, dragging, holds, undo and redo, comparison, evidence replay, filters, patch freshness, self-scout, the exported brief, an offline single-file build, responsive layouts, and resizing or switching packs mid-load.
 - Every end-to-end test fails on any uncaught page error.
 - A fresh clone from GitHub installs and passes all suites. CI runs the data guard, the engine tests and the web tests on every push.
 

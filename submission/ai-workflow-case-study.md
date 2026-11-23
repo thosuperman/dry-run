@@ -35,7 +35,7 @@ Moving fast with AI agents on statistics is dangerous: a confident wrong number 
 | Model experimentation | Built the chronological benchmark, baselines, bootstrap and calibration; iterated the sightline rule v1 → v2 → v3 | Pre-registered comparisons; every version's numbers published side by side (`docs/VALIDATION_REPORT.md`) |
 | Frontend redesign | Agent B: the esports workspace, guided demo, map camera, exposure range and brief export (9 commits) | Agent A's review: code read, every suite run, the app used in a browser in both data modes, plus IDE inspections |
 | Debugging | Python debugger sessions inside IDEA through MCP | Frame values inspected at the exact decision points (below) |
-| Test generation | Regression tests written with each fix, each confirmed to **fail on the old code** before being accepted | 22 Playwright, 16 Vitest and 12 pytest tests, also run in IDEA's runners |
+| Test generation | Regression tests written with each fix, each confirmed to **fail on the old code** before being accepted | 24 Playwright, 21 Vitest and 15 pytest tests today, also run in IDEA's runners |
 | Deployment preparation | nginx, systemd, health check and release scripts; tested in a local nginx 1.24 container first | A real-browser run under the production content security policy; reboot and crash-recovery tests on the live server |
 
 ## What the IDE caught that the terminal did not
@@ -69,9 +69,9 @@ Moving fast with AI agents on statistics is dangerous: a confident wrong number 
 
 ## Technical results the workflow produced
 
-- **Validated model:** +1.3% log-loss skill (95% CI 1.2–1.5%) over the opponent's own first-contact timing, on 435 held-out series in date order. The model beats that baseline on 13 of 14 map-folds, and the riskiest 10% of seconds see first contact 1.88× as often as average.
+- **Validated model:** +1.3% log-loss skill (95% CI 1.1–1.5%) over the opponent's own first-contact timing, on 409 held-out series in date order. The model beats that baseline on 13 of 14 map-folds, and the riskiest 10% of seconds see first contact 1.86× as often as average.
 - **A Cloud9 insight with its limits stated:** Cloud9 GC won 39% of rounds whose route crossed watched ground, against 64% otherwise (75 rounds, p = 0.038, exploratory).
-- **A live, hardened demo** at https://dryrun.hayaix.tech. A fresh clone passes all 50 tests.
+- **A live, hardened demo** at https://dryrun.hayaix.tech. A fresh clone passes all 60 tests.
 
 ## Lessons learned
 

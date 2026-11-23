@@ -35,7 +35,7 @@ Status: ✅ done and verified · 🟡 needs the owner · ❌ not done
 | Lint and inspections (IntelliJ IDEA) | ✅ no errors; `main.ts` has 4 warnings, none of them defects (`workflow-evidence.md`) |
 | Production build has synthetic data only | ✅ build plugin, e2e check, deploy-script check |
 | Dependency audit | ✅ production dependencies: 0 npm vulnerabilities; Python: none found (pip-audit). 🟡 Dev-only tooling (Vitest 2, esbuild through Vite 5, Playwright 1.49, tinypool) has advisories. It never ships; upgrading needs major Vite and Vitest versions, deferred until after the deadline |
-| Fresh clone from GitHub | ✅ install, typecheck, all 50 tests, engine CLI |
+| Fresh clone from GitHub | ✅ install, typecheck, all 60 tests (15 + 21 + 24), engine CLI (re-run 2026-11-23) |
 | Live site | ✅ valid TLS, HTTP→HTTPS, security headers, page loads in about 0.7 s, no console errors |
 | Model validation reproducible | ✅ re-run with GRID's invalid series excluded: +1.3% (CI 1.1–1.5%), 13 of 14 map-folds, 409 series (`docs/VALIDATION_REPORT.md`) |
 | CI (GitHub Actions) | ✅ data-guard, engine and web jobs on every push |

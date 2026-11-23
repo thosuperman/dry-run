@@ -68,7 +68,7 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
   - Recomputes the full exposure model in the browser on every edit, in milliseconds.
   - A parity test proves the browser model matches the Python reference second by second.
 - **Validation:**
-  - Chronological, out-of-sample, on 435 unseen series. Defender knowledge comes only from earlier series, and attacker routes are causal.
+  - Chronological, out-of-sample, on 409 unseen series (GRID's invalid series excluded). Defender knowledge comes only from earlier series, and attacker routes are causal.
   - Baselines: the opponent's own first-contact timing, and proximity alone.
   - Series-level bootstrap confidence intervals; calibration checked by decile.
 - **Two data modes:**
@@ -106,8 +106,8 @@ The analysis replays Cloud9's real attack rounds against each opponent's earlier
 
 ## Accomplishments we're proud of
 
-- A consistent out-of-sample improvement on 13 of 14 map-folds: +1.3% log-loss (CI 1.2–1.5%) over the opponent's own timing, and +0.4% over proximity alone.
-- The riskiest 10% of seconds see first contact 1.88× as often as average.
+- A consistent out-of-sample improvement on 13 of 14 map-folds: +1.3% log-loss (CI 1.1–1.5%) over the opponent's own timing, and +0.4% over proximity alone.
+- The riskiest 10% of seconds see first contact 1.86× as often as average.
 - When fixing a real bug made our numbers slightly worse, we shipped the fix and published both. When we found duplicated rounds in two feeds, we re-ran everything and published the comparison.
 - Every number in the UI is traceable to specific rounds.
 - An end-to-end test suite runs in a real browser, plus a build that cannot ship restricted data.

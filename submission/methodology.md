@@ -46,12 +46,12 @@ Plan A and plan B are judged on the **same rounds at the same fully observed mom
 - **Folds:** F1 evaluates 2025-07-15 to 2025-10-01 (109 unseen series). F2 evaluates from 2025-10-01 (326 unseen series).
 - **Baselines:** the opponent's own first-contact timing (B1), and B1 plus proximity only (B2). All models share the same logistic calibration.
 
-| Result (435 unseen series, 95% series-bootstrap CI) | Value |
+| Result (409 unseen series, GRID's invalid series excluded, 95% series-bootstrap CI) | Value |
 |---|---|
-| Log-loss skill vs the opponent's own timing (B1) | **+1.3%** (1.2 – 1.5%) |
+| Log-loss skill vs the opponent's own timing (B1) | **+1.3%** (1.1 – 1.5%) |
 | Log-loss skill vs proximity only (B2) | +0.4% (0.3 – 0.5%) |
 | Treating missing defenders as unknown instead of safe | +0.5% (0.4 – 0.6%) |
-| First-contact rate in the riskiest 10% of seconds | 1.88× the base rate (B1: 1.26×) |
+| First-contact rate in the riskiest 10% of seconds | 1.86× the base rate (B1: 1.25×) |
 | Map-folds where the model beats B1 | 13 of 14 |
 | Calibration, deciles 2–10 | predicted and observed within 0.002–0.009 |
 

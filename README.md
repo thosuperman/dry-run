@@ -53,12 +53,12 @@ Use **Density** to see where observed defenders clustered at the current second.
 
 Leak-free, chronological, out-of-sample. The full write-up is in [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md).
 
-- **Setup:** 435 unseen series, rolling-origin folds. Defender behaviour comes only from the opponent's *earlier* series. Attacker routes are used causally.
-- **Against the opponent's own first-contact timing:** the exposure model improves log-loss by **1.3% (95% CI 1.2–1.5%, series bootstrap)**.
+- **Setup:** 409 unseen series, rolling-origin folds. Defender behaviour comes only from the opponent's *earlier* series. Attacker routes are used causally.
+- **Against the opponent's own first-contact timing:** the exposure model improves log-loss by **1.3% (95% CI 1.1–1.5%, series bootstrap)**.
   - It beats proximity alone by 0.4% (0.3–0.5%), so the sightline graph (learned from gunfire only) adds a little information.
   - Treating unobserved defenders as safe is measurably worse.
 - **By map:** positive on 13 of 14 map-folds (the 14th is −0.0%).
-- **Ranking:** the riskiest 10% of seconds see first contact 1.88× as often as average, against 1.26× for the baseline.
+- **Ranking:** the riskiest 10% of seconds see first contact 1.86× as often as average, against 1.25× for the baseline.
 - **What it does not claim:** round wins, how defenders would react to a route they never faced, or exact contact times. Those are not supported by observational data.
 
 ## A data-backed insight for Cloud9 (exploratory)
