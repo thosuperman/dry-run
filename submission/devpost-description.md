@@ -156,3 +156,10 @@ Claim tested: historical encounter risk along a coach-drawn route.
 3. Choose **Compare openings**, then **Replay disagreement** to see a round where the two plans differed.
 4. Click **New** and draw your own route; add players with **+ Player**.
 5. Press **?** for the keyboard shortcuts.
+
+**Real GRID data (judges only):** open https://dryrun.hayaix.tech/judges/ and sign in with the credentials in the testing instructions.
+
+1. In **Opponent · map**, choose **SwimTrek Blue · lotus**. The **Scout** tab opens on their Operator profile; switch to **Smokes & walls** and click a spot to see where and when they placed it.
+2. Open **Self-scout**, pick a Cloud9 GC round and choose **Load as plan**.
+3. Choose **Run stress test**. The result leads with how the execute fares against SwimTrek Blue's Operator lines and traps, then the exposure read with its interval.
+4. Open **Evidence** to replay a supporting round.
