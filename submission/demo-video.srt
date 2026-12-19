@@ -1,112 +1,112 @@
 1
-00:00:01,226 --> 00:00:04,456
+00:00:00,957 --> 00:00:04,517
 Your opponent has patterns. Your strategy has assumptions.
 
 2
-00:00:04,456 --> 00:00:07,936
+00:00:04,517 --> 00:00:08,327
 What if you could test those assumptions before match day?
 
 3
-00:00:10,299 --> 00:00:14,109
+00:00:10,016 --> 00:00:14,336
 This is Dry Run, a between-match preparation tool for coaches.
 
 4
-00:00:14,109 --> 00:00:21,009
+00:00:14,336 --> 00:00:22,136
 You draw an attack plan, and Dry Run replays it, second by second, against the opponent's real defensive rounds.
 
 5
-00:00:21,009 --> 00:00:23,529
+00:00:22,136 --> 00:00:24,986
 The public demo runs on synthetic rounds.
 
 6
-00:00:23,529 --> 00:00:27,159
+00:00:24,986 --> 00:00:29,066
 The research behind it ran on licensed GRID match data.
 
 7
-00:00:29,460 --> 00:00:31,220
+00:00:29,129 --> 00:00:31,149
 Pick the opponent and the map.
 
 8
-00:00:31,220 --> 00:00:35,210
+00:00:31,149 --> 00:00:35,729
 Click to place waypoints, and the timing follows each player's pace.
 
 9
-00:00:35,210 --> 00:00:39,500
+00:00:35,729 --> 00:00:40,639
 Add a second player, drag a waypoint to adjust the route, and add a hold.
 
 10
-00:00:39,500 --> 00:00:41,920
+00:00:40,639 --> 00:00:43,379
 Every edit is re-evaluated instantly.
 
 11
-00:00:50,638 --> 00:00:52,618
+00:00:50,203 --> 00:00:52,473
 Now stress-test a prepared execute.
 
 12
-00:00:52,618 --> 00:01:00,938
+00:00:52,473 --> 00:01:01,993
 The timeline plays to the first moment a defender was within eight metres of the route, or held a line that fights here are repeatedly fought from.
 
 13
-00:01:00,938 --> 00:01:04,448
+00:01:01,993 --> 00:01:06,003
 Ten seconds in: twenty-one of twenty-four classifiable rounds.
 
 14
-00:01:04,448 --> 00:01:09,618
+00:01:06,003 --> 00:01:11,893
 Missing positions get their own range, and an unobserved defender never counts as safe.
 
 15
-00:01:12,712 --> 00:01:14,592
+00:01:12,261 --> 00:01:14,461
 Every number opens into evidence.
 
 16
-00:01:14,592 --> 00:01:18,822
+00:01:14,461 --> 00:01:19,381
 Caught rounds show which defender saw the route, when, and in which match.
 
 17
-00:01:18,822 --> 00:01:21,272
+00:01:19,381 --> 00:01:22,251
 Select one, and the map replays that round.
 
 18
-00:01:21,272 --> 00:01:28,602
+00:01:22,251 --> 00:01:30,751
 Rounds that stayed clear with every defender observed count against the warning, and unclear rounds are listed, not guessed.
 
 19
-00:01:31,853 --> 00:01:33,113
+00:01:31,356 --> 00:01:32,986
 Then improve the plan.
 
 20
-00:01:33,113 --> 00:01:40,823
+00:01:32,986 --> 00:01:42,976
 A slower default to the other site, judged on the same rounds at the same moments, was caught in thirteen rounds instead of forty-five.
 
 21
-00:01:40,823 --> 00:01:46,553
+00:01:42,976 --> 00:01:49,941
 An exact McNemar test covers the rounds where they disagree. Open one to see the counterexample.
 
 22
-00:01:50,437 --> 00:01:51,347
+00:01:49,941 --> 00:01:51,001
 Does it hold up?
 
 23
-00:01:51,347 --> 00:02:01,227
+00:01:51,001 --> 00:02:02,581
 On four hundred nine held-out professional series, ordered by date, the route model improved first-contact log loss by one point three percent over the opponent's own timing.
 
 24
-00:02:01,227 --> 00:02:09,007
+00:02:02,581 --> 00:02:11,701
 For Cloud9's Game Changers roster, routes through watched ground won thirty-nine percent of rounds, against sixty-four percent otherwise.
 
 25
-00:02:09,007 --> 00:02:14,817
+00:02:11,701 --> 00:02:15,008
 It is one of about twenty looks and none survives correction, so it is a review queue, not a rule.
 
 26
-00:02:15,603 --> 00:02:23,313
+00:02:15,008 --> 00:02:24,548
 Dry Run was built in IntelliJ IDEA: shared run configurations, the test runners, the Python debugger, inspections and refactoring.
 
 27
-00:02:23,313 --> 00:02:27,363
+00:02:24,548 --> 00:02:29,498
 The IDE's own test run caught a bug the command line had hidden.
 
 28
-00:02:30,294 --> 00:02:34,414
+00:02:29,574 --> 00:02:34,824
 Dry Run. Test tomorrow's strategy against yesterday's opponents.
 

@@ -7,9 +7,13 @@ WORK=${1:-$(mktemp -d)}
 mkdir -p "$WORK/tts"
 python3 - "$ROOT/tools/video/script.json" "$WORK/tts" <<'PY'
 import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).parent))
+from tts import speak
 d = json.load(open(sys.argv[1]))
 for s in d['scenes']:
-    subprocess.run(['say', '-v', d['voice'], '-r', str(d['rate']), '-o', f"{sys.argv[2]}/{s['id']}.aiff", s['text']], check=True)
+    engine = speak(s['text'], f"{sys.argv[2]}/{s['id']}.aiff", d['voice'], d['rate'])
+print('narration engine:', engine)
 PY
 (cd "$ROOT/web" && npm run build --silent)
 rm -rf "$WORK/cap"

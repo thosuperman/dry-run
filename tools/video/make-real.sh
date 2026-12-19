@@ -23,8 +23,11 @@ for s in d['scenes']:
     s['text'] = s['text'].format(**facts)
 json.dump(d, open(f'{work}/script-real.json', 'w'), indent=1)
 print('narration facts:', facts)
+sys.path.insert(0, f'{root}/tools/video')
+from tts import speak
 for s in d['scenes']:
-    subprocess.run(['say', '-v', d['voice'], '-r', str(d['rate']), '-o', f"{work}/tts/{s['id']}.aiff", s['text']], check=True)
+    engine = speak(s['text'], f"{work}/tts/{s['id']}.aiff", d['voice'], d['rate'])
+print('narration engine:', engine)
 PY
 rm -rf "$WORK/cap"
 OUT=$(cd "$ROOT/.." && pwd)/submission-real; mkdir -p "$OUT"
