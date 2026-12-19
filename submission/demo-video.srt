@@ -1,112 +1,112 @@
 1
-00:00:00,974 --> 00:00:04,204
+00:00:01,233 --> 00:00:04,463
 Your opponent has patterns. Your strategy has assumptions.
 
 2
-00:00:04,204 --> 00:00:07,684
+00:00:04,463 --> 00:00:07,943
 What if you could test those assumptions before match day?
 
 3
-00:00:10,041 --> 00:00:13,851
+00:00:10,306 --> 00:00:14,116
 This is Dry Run, a between-match preparation tool for coaches.
 
 4
-00:00:13,851 --> 00:00:20,751
+00:00:14,116 --> 00:00:21,016
 You draw an attack plan, and Dry Run replays it, second by second, against the opponent's real defensive rounds.
 
 5
-00:00:20,751 --> 00:00:23,271
+00:00:21,016 --> 00:00:23,536
 The public demo runs on synthetic rounds.
 
 6
-00:00:23,271 --> 00:00:26,901
+00:00:23,536 --> 00:00:27,166
 The research behind it ran on licensed GRID match data.
 
 7
-00:00:29,102 --> 00:00:30,862
+00:00:29,507 --> 00:00:31,267
 Pick the opponent and the map.
 
 8
-00:00:30,862 --> 00:00:34,852
+00:00:31,267 --> 00:00:35,257
 Click to place waypoints, and the timing follows each player's pace.
 
 9
-00:00:34,852 --> 00:00:39,142
+00:00:35,257 --> 00:00:39,547
 Add a second player, drag a waypoint to adjust the route, and add a hold.
 
 10
-00:00:39,142 --> 00:00:41,562
+00:00:39,547 --> 00:00:41,967
 Every edit is re-evaluated instantly.
 
 11
-00:00:50,161 --> 00:00:52,141
+00:00:50,590 --> 00:00:52,570
 Now stress-test a prepared execute.
 
 12
-00:00:52,141 --> 00:01:00,461
+00:00:52,570 --> 00:01:00,890
 The timeline plays to the first moment a defender was within eight metres of the route, or held a line that fights here are repeatedly fought from.
 
 13
-00:01:00,461 --> 00:01:03,971
+00:01:00,890 --> 00:01:04,400
 Ten seconds in: twenty-one of twenty-four classifiable rounds.
 
 14
-00:01:03,971 --> 00:01:09,141
+00:01:04,400 --> 00:01:09,570
 Missing positions get their own range, and an unobserved defender never counts as safe.
 
 15
-00:01:12,216 --> 00:01:14,096
+00:01:12,662 --> 00:01:14,542
 Every number opens into evidence.
 
 16
-00:01:14,096 --> 00:01:18,326
+00:01:14,542 --> 00:01:18,772
 Caught rounds show which defender saw the route, when, and in which match.
 
 17
-00:01:18,326 --> 00:01:20,776
+00:01:18,772 --> 00:01:21,222
 Select one, and the map replays that round.
 
 18
-00:01:20,776 --> 00:01:28,106
+00:01:21,222 --> 00:01:28,552
 Rounds that stayed clear with every defender observed count against the warning, and unclear rounds are listed, not guessed.
 
 19
-00:01:31,339 --> 00:01:32,599
+00:01:31,741 --> 00:01:33,001
 Then improve the plan.
 
 20
-00:01:32,599 --> 00:01:40,309
+00:01:33,001 --> 00:01:40,711
 A slower default to the other site, judged on the same rounds at the same moments, was caught in thirteen rounds instead of forty-five.
 
 21
-00:01:40,309 --> 00:01:46,039
+00:01:40,711 --> 00:01:46,441
 An exact McNemar test covers the rounds where they disagree. Open one to see the counterexample.
 
 22
-00:01:49,899 --> 00:01:50,839
+00:01:50,423 --> 00:01:51,333
 Does it hold up?
 
 23
-00:01:50,839 --> 00:02:01,019
+00:01:51,333 --> 00:02:01,213
 On four hundred nine held-out professional series, ordered by date, the route model improved first-contact log loss by one point three percent over the opponent's own timing.
 
 24
-00:02:01,019 --> 00:02:09,039
+00:02:01,213 --> 00:02:08,993
 For Cloud9's Game Changers roster, routes through watched ground won thirty-nine percent of rounds, against sixty-four percent otherwise.
 
 25
-00:02:09,039 --> 00:02:11,629
-An exploratory review queue, not a rule.
+00:02:08,993 --> 00:02:14,803
+It is one of about twenty looks and none survives correction, so it is a review queue, not a rule.
 
 26
-00:02:15,098 --> 00:02:22,808
+00:02:15,569 --> 00:02:23,279
 Dry Run was built in IntelliJ IDEA: shared run configurations, the test runners, the Python debugger, inspections and refactoring.
 
 27
-00:02:22,808 --> 00:02:26,858
+00:02:23,279 --> 00:02:27,329
 The IDE's own test run caught a bug the command line had hidden.
 
 28
-00:02:29,799 --> 00:02:33,919
+00:02:30,179 --> 00:02:34,299
 Dry Run. Test tomorrow's strategy against yesterday's opponents.
 

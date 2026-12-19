@@ -37,7 +37,7 @@ for (const f of jetbrainsShots) copyFileSync(join(ROOT, 'submission/jetbrains/sc
 
 const server = spawn('npx', ['vite', 'preview', '--port', '4176', '--strictPort'], { cwd: join(ROOT, 'web'), stdio: 'ignore' });
 await sleep(2500);
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 await page.goto('http://localhost:4176/director.html');
 const app = page.frameLocator('#app');
