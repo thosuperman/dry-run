@@ -128,8 +128,8 @@ const ACTIONS = {
       <div class="grid">
         <div><div class="big">+1.3%</div><p>first-contact log loss vs the opponent's own timing, 409 held-out series in date order (95% CI 1.1–1.5%)</p></div>
         <div><div class="big">13 / 14</div><p>map-folds where the route model beat that baseline</p></div>
-        <div><div class="big">39% vs 64%</div><p>Cloud9 GC rounds won when the route crossed watched ground vs not (75 rounds, p = 0.038, exploratory)</p></div>
-        <div><div class="big">0 / 10</div><p>GC rounds won when the first fight came exactly where the history expected a defender</p></div>
+        <div><div class="big">39% vs 64%</div><p>Cloud9 GC rounds won when the route crossed watched ground vs not (75 rounds, p = 0.038). One of about 20 looks; none survives correction</p></div>
+        <div><div class="big">0 / 10</div><p>GC rounds won when the first fight came exactly where the history expected a defender (also exploratory)</p></div>
       </div><p class="note">Licensed GRID data, analysed locally and never redistributed. Method and caveats: docs/VALIDATION_REPORT.md and docs/INSIGHT_C9.md</p>`);
   },
   async jetbrains() {

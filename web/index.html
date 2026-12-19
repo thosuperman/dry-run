@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Dry Run</title>
-  <meta name="description" content="Rehearse a VALORANT execute against the opponent's real defensive rounds." />
+  <title>Dry Run · VALORANT opening stress test</title>
+  <meta name="description" content="Stress-test a VALORANT attack opening against an opponent's historical defensive rounds, with the evidence behind every number." />
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span class="logo" aria-hidden="true"><i></i></span>
         <span class="name">DRY<span>RUN</span></span>
       </a>
-      <span class="workspace-name">Tactical scouting</span>
+      <span class="workspace-name">Stress-test a VALORANT opening against an opponent’s historical defense</span>
       <div class="mast-actions">
         <span id="mode" class="chip">Loading…</span>
         <a id="judgesLink" class="chip" href="./judges/" hidden title="Real GRID data for judges; login in the Devpost testing instructions">Real data · judges</a>
@@ -46,6 +46,11 @@
     </div>
   </header>
 
+  <section class="about" aria-label="What this is">
+    <p><b>Dry Run</b> stress-tests a <b>VALORANT</b> attack opening against an opponent’s historical defensive rounds. Draw a route on the map, and it shows how often, and from what second, their defenders already had it covered, with every number traceable to the rounds behind it. It never claims to predict whether a round is won.</p>
+    <p id="dataNote" class="small"></p>
+  </section>
+
   <main class="layout">
     <section class="stage">
       <div class="stage-head"><div><p class="kicker">Tactical workspace</p><h1 id="mapName">Opponent map</h1></div>
@@ -61,7 +66,7 @@
       <div class="mapwrap">
         <canvas id="map" aria-label="Tactical map. Click to add waypoints, drag to move, right-click to delete. Shift-drag to pan. Keyboard map editing is available from Help." tabindex="0"></canvas>
         <div id="mapOverlay" class="overlay" hidden></div>
-        <div class="map-caption"><span id="mapContext">Historical defense</span><span id="zoomLevel">100%</span></div>
+        <div class="map-caption"><span id="mapContext">Historical defense</span><span id="planKey" hidden></span><span id="zoomLevel">100%</span></div>
         <button id="encounter" class="map-encounter" hidden></button>
       </div>
       <div class="legend">
@@ -102,7 +107,7 @@
     </aside>
 
     <section class="timeline">
-      <div class="timeline-title"><span class="kicker">Exposure timeline</span><span class="small muted">Shaded bars show unresolved rounds</span></div>
+      <div class="timeline-title"><span class="kicker">Exposure timeline</span><span class="small muted">Blue line: share of rounds in which the route was seen · amber bars: share still unresolved · grey: beyond the validated 0:40 window</span></div>
       <div class="tl-head">
         <button id="play" aria-label="Play">▶</button>
         <input id="scrub" type="range" min="0" max="89" value="0" aria-label="Round time" />
@@ -113,9 +118,21 @@
     </section>
   </main>
 
-  <div id="helpDlg" class="dialog" hidden role="dialog" aria-label="Keyboard shortcuts">
+  <div id="helpDlg" class="dialog" hidden role="dialog" aria-label="Help">
     <div class="dialog-body">
-      <h3>Keyboard shortcuts</h3>
+      <h3>Help</h3>
+      <p class="small muted" id="helpData"></p>
+      <h4>Terms</h4>
+      <dl class="terms">
+        <dt>Exposure</dt><dd>At a given second, the share of the opponent’s past rounds in which a defender was within 8 m of your route or had an established sightline to it.</dd>
+        <dt>Classifiable</dt><dd>A round that gives a definite answer at that second: a defender clearly had the route (exposed), or every defender was observed and none did (clear).</dd>
+        <dt>Unresolved</dt><dd>At least one defender was out of sight in the feed at that second. Dry Run never counts that as safe; it shows a range that covers both outcomes.</dd>
+        <dt>Density</dt><dd>A heat overlay of where defenders were observed at the current second, across the rounds in view.</dd>
+        <dt>Links</dt><dd>In a replayed round, draws a dashed line from the defender who caught your route to the player they saw.</dd>
+        <dt>Pace and start</dt><dd>Per player: Run (5.4 m/s) or Walk (3.0 m/s), and how many seconds that player waits before moving. Changes apply automatically and the result recalculates.</dd>
+        <dt>Plan A / Plan B</dt><dd>A is the plan selected on the map (solid line). B is the plan chosen in Compare with (dashed amber line). Both are judged over the same rounds and the same time window.</dd>
+      </dl>
+      <h4>Keyboard and mouse</h4>
       <dl>
         <dt>Click map</dt><dd>Add waypoint to the selected player</dd>
         <dt>Shift-drag / + / −</dt><dd>Pan or zoom the map</dd>
@@ -130,10 +147,17 @@
         <dt>Ctrl/⌘ Z · Ctrl/⌘ Shift Z</dt><dd>Undo · Redo</dd>
         <dt>Esc</dt><dd>Clear selection / close</dd>
       </dl>
-      <p class="small muted">Numbers are historical frequencies from the opponent's real defensive rounds, with 95% intervals. Unobserved defenders are never counted as safe. Nothing here predicts whether a round is won.</p>
+      <p class="small muted">Numbers are historical frequencies with 95% intervals. Unobserved defenders are never counted as safe. Nothing here predicts whether a round is won.</p>
       <button id="helpClose">Close</button>
     </div>
   </div>
+  <footer class="sitefoot" aria-label="Project links">
+    <a href="https://github.com/thosuperman/dry-run" target="_blank" rel="noopener">GitHub repository</a>
+    <a id="linkVideo" href="#" target="_blank" rel="noopener" hidden>Demo video</a>
+    <a href="https://github.com/thosuperman/dry-run/blob/main/submission/methodology.md" target="_blank" rel="noopener">Methodology and validation</a>
+    <span>Built with JetBrains IntelliJ IDEA (run configurations, test runners, debugger)</span>
+    <span>Cloud9 x JetBrains: Sky’s The Limit 2026 · Category 1</span>
+  </footer>
   <div id="toast" class="toast" role="status" hidden></div>
   <script type="module" src="./src/main.ts"></script>
 </body>

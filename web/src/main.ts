@@ -36,6 +36,7 @@ const S = {
 const plan = () => S.plans.find(p => p.id === S.planId)!;
 const cmpPlan = () => S.plans.find(p => p.id === S.cmpId) ?? null;
 
+const dateSpan = (rs: { date: string }[]) => { const d = rs.map(r => r.date).filter(Boolean).sort(); return d.length ? `${d[0]} to ${d.at(-1)}` : '—'; };
 function toast(msg: string) { const t = byId('toast'); t.textContent = msg; t.hidden = false; clearTimeout((toast as any).h); (toast as any).h = setTimeout(() => (t.hidden = true), 2200); }
 
 // ================= loading =================
@@ -76,7 +77,7 @@ async function loadIndex() {
 }
 
 async function loadPack(path: string) {
-  stopPlay(); byId('guide').hidden = true; byId('runStatus').textContent = 'Historical review';
+  stopPlay(); byId('guide').hidden = true; byId('runStatus').textContent = 'Live · updates as you edit';
   overlay('Loading opponent rounds…');
   try {
     const pack = await readPackFile(path) as Pack;
@@ -89,7 +90,7 @@ async function loadPack(path: string) {
   // main walkable area: its largest connected region plus any region that lies within reach of it.
   S.cells = mainArea(p.map.walk);
   const xs = S.cells.map(c => c[0]), ys = S.cells.map(c => c[1]);
-  const pad = 6 * CELL;
+  const pad = 3 * CELL;
   S.bounds = { minx: Math.min(...xs) - pad, miny: Math.min(...ys) - pad, maxx: Math.max(...xs) + pad, maxy: Math.max(...ys) + pad }; S.floor = null;
   camera.reset(); cursor = null; byId('focus').textContent = '';
   // Orientation from recorded data only: attackers are held in spawn until 0:00, so our own recorded rounds show
@@ -105,6 +106,13 @@ async function loadPack(path: string) {
   const chip = byId('mode'); chip.textContent = p.mode === 'synthetic' ? 'SYNTHETIC DEMO DATA' : location.pathname.startsWith('/judges') ? 'GRID DATA · JUDGES ONLY' : 'LOCAL GRID DATA · RESTRICTED';
   chip.className = `chip ${p.mode === 'synthetic' ? 'synthetic' : 'local'}`;
   byId('notice').textContent = p.notice;
+  const inJudges = location.pathname.startsWith('/judges');
+  byId('dataNote').innerHTML = p.mode === 'synthetic'
+    ? `<b>Why synthetic?</b> The real Cloud9 and GRID match data is licensed and cannot be published, so this public demo runs on generated rounds (agent and ability names are invented). The judges' version runs this same app on real VALORANT Game Changers 2026 rounds, with real agents plus the Operator and utility scouting layer${inJudges ? ' (pick a GRID pack in the Opponent menu)' : ' (<a href="./judges/">judges area</a>; login is in the Devpost testing instructions)'}.`
+    : '<b>Real data:</b> official VALORANT Game Changers 2026 rounds from GRID, available to judges only. Packs are never published or committed.';
+  byId('helpData').textContent = p.mode === 'synthetic'
+    ? 'You are looking at synthetic defensive rounds generated for the public demo. The method and the interface are identical on real data.'
+    : 'You are looking at real defensive rounds from the licensed GRID data (judges only).';
   const note = p.patch_notes?.at(-1);
   byId('fFreshWrap').hidden = !note; if (note) byId('fFreshLabel').textContent = `Only rounds from patch ${note.patch} on`;
   S.filters.fresh = false; freshBox.checked = false;
@@ -156,7 +164,7 @@ const recomputeSoon = () => { if (!pending) pending = requestAnimationFrame(() =
 function mutate(fn: () => void, record = true) {
   if (!S.pack || !S.plans.length) return;                 // ignore edits while a pack is loading
   if (record) S.hist.record(S.plans);
-  byId('runStatus').textContent = 'Plan updated';
+  byId('runStatus').textContent = 'Plan updated · results recalculated';
   fn(); plan().updated = Date.now(); savePlans(S.packPath, S.plans); recompute();
 }
 
@@ -212,9 +220,21 @@ function renderRouteBar() {
   const pace = document.createElement('select'); pace.title = `${r.name} pace`;
   pace.innerHTML = `<option value="${PACES.run}">Run 5.4 m/s</option><option value="${PACES.walk}">Walk 3.0 m/s</option>`; pace.value = String(r.pace);
   pace.onchange = () => mutate(() => (r.pace = Number(pace.value)));
-  const start = document.createElement('input'); start.type = 'number'; start.min = '0'; start.max = '60'; start.step = '1'; start.value = String(r.start); start.title = `${r.name} start delay (s)`;
-  start.onchange = () => mutate(() => (r.start = Math.max(0, Math.min(60, Number(start.value) || 0))));
+  const start = document.createElement('input'); start.type = 'number'; start.min = '0'; start.max = '60'; start.step = '1'; start.value = String(r.start); start.id = 'startDelay'; start.title = `${r.name} start delay (s): applies automatically`;
+  let startTimer = 0;
+  const applyStart = () => {
+    window.clearTimeout(startTimer);
+    const v = Math.max(0, Math.min(60, Math.round(Number(start.value) || 0)));
+    if (v === r.start) { byId('runStatus').textContent = 'Live · updates as you edit'; return; }
+    const keep = document.activeElement === start;
+    mutate(() => (r.start = v));
+    toast(`${r.name} now starts at ${v} s · results recalculated`);
+    if (keep) byId<HTMLInputElement>('startDelay').focus();
+  };
+  start.oninput = () => { window.clearTimeout(startTimer); byId('runStatus').textContent = 'Applying start delay…'; startTimer = window.setTimeout(applyStart, 450); };
+  start.onchange = applyStart;
   const lab = document.createElement('label'); lab.className = 'inline'; lab.append(`${r.name} `, pace, ' start ', start, ' s');
+  const startHint = document.createElement('span'); startHint.className = 'muted hint-inline'; startHint.textContent = 'applies automatically'; lab.append(startHint);
   const hold = document.createElement('button'); hold.textContent = 'Hold +3 s'; hold.title = 'Hold at the selected (or last) waypoint (H)'; hold.onclick = holdSel;
   const clr = document.createElement('button'); clr.textContent = 'Clear route'; clr.disabled = !r.pts.length; clr.onclick = () => mutate(() => { r.pts = []; S.sel = null; });
   bar.append(lab, hold, clr);
@@ -277,12 +297,15 @@ function draw() {
   const floor = S.floor ??= makeFloor();
   const [left, top] = v.toPx(floor.x, floor.y);
   g.drawImage(floor.image, left, top, floor.image.width * CELL * v.sc / 6, floor.image.height * CELL * v.sc / 6);
+  const placed: { x: number; y: number; w: number; h: number }[] = [];
+  const free = (r: { x: number; y: number; w: number; h: number }) => !placed.some(o => r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y);
   if (S.pack.mode === 'synthetic' && v.w >= 550) {
     g.font = '600 10px ui-monospace, monospace';
     g.fillStyle = '#a8c4db';
     g.textAlign = 'center';
     for (const [label, x, y] of [['A SITE', 14, 53], ['MID', 42, 58], ['B SITE', 69, 53]] as const) {
-      g.fillText(label, ...v.toPx(x * CELL, y * CELL));
+      const [lx, ly] = v.toPx(x * CELL, y * CELL), w = g.measureText(label).width;
+      g.fillText(label, lx, ly); placed.push({ x: lx - w / 2 - 2, y: ly - 11, w: w + 4, h: 14 });
     }
     g.textAlign = 'start';
   }
@@ -296,6 +319,8 @@ function draw() {
     g.textAlign = 'start';
   }
   byId('zoomLevel').textContent = Math.round(camera.zoom * 100) + '%';
+  const keyEl = byId('planKey'), cpk = cmpPlan();
+  keyEl.hidden = !cpk; if (cpk) keyEl.innerHTML = `<b style="color:#61d8ff">A</b> ${esc(plan().name)} (solid) · <b style="color:#ffb547">B</b> ${esc(cpk.name)} (dashed)`;
   byId('mapContext').textContent = S.focus >= 0 ? 'Selected round replay' : density ? 'Observed defender density' : 'Historical defense · planned attack';
   const s = S.t, res = S.A?.combined[s];
   if (density && S.focus < 0) {
@@ -361,9 +386,15 @@ function draw() {
   }
   // comparison plan (ghost)
   const cp = cmpPlan();
-  if (cp) { g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = 'rgba(255,181,71,.55)';
+  const tag = (text: string, px: number, py: number, color: string) => {
+    g.font = '800 11px ui-sans-serif, system-ui'; const w = g.measureText(text).width + 10;
+    g.fillStyle = color; g.beginPath(); g.roundRect(px - w / 2, py - 9, w, 18, 4); g.fill();
+    g.fillStyle = '#04121b'; g.textAlign = 'center'; g.fillText(text, px, py + 4); g.textAlign = 'start';
+  };
+  if (cp) { g.setLineDash([8, 6]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,181,71,.9)';
     for (const r of cp.routes) { if (r.pts.length < 2) continue; g.beginPath(); r.pts.forEach((p, j) => { const [px, py] = v.toPx(p.x, p.y); j ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); }
-    g.setLineDash([]); }
+    g.setLineDash([]);
+    for (const r of cp.routes) { if (r.pts.length < 2) continue; const [px, py] = v.toPx(r.pts[0].x, r.pts[0].y); tag(`B · ${r.name}`, px - 6, py + 22, '#ffb547'); } }
   // routes: risk ribbon + waypoints (faded while a past round of ours is shown)
   const pl = plan();
   const baseA = ownR ? 0.3 : 1; g.globalAlpha = baseA;
@@ -371,16 +402,18 @@ function draw() {
     const rr = S.A?.perRoute[ri] ?? [];
     g.lineCap = 'round';
     if (r.pts.length > 1) {
-      g.strokeStyle = '#102131'; g.lineWidth = 10;
-      g.beginPath();
-      r.pts.forEach((p, i) => i ? g.lineTo(...v.toPx(p.x, p.y)) : g.moveTo(...v.toPx(p.x, p.y)));
-      g.stroke();
+      for (const [color, width] of [['#06101a', 14], [r.color, ri === S.active ? 11 : 9]] as const) {
+        g.strokeStyle = color; g.lineWidth = width;
+        g.beginPath();
+        r.pts.forEach((p, i) => i ? g.lineTo(...v.toPx(p.x, p.y)) : g.moveTo(...v.toPx(p.x, p.y)));
+        g.stroke();
+      }
     }
     if (rr.length) {
       for (let k = 1; k < rr.length; k++) {
         const a = rr[k - 1], b = rr[k]; if (isNaN(a.x) || isNaN(b.x)) continue;
         const [x0, y0] = v.toPx(a.x, a.y), [x1, y1] = v.toPx(b.x, b.y);
-        g.globalAlpha = baseA * (b.weak ? 0.45 : 1); g.lineWidth = ri === S.active ? 7 : 5; g.strokeStyle = riskColor(b);
+        g.globalAlpha = baseA * (b.weak ? 0.45 : 1); g.lineWidth = ri === S.active ? 6 : 4; g.strokeStyle = riskColor(b);
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
       }
       g.globalAlpha = baseA;
@@ -389,9 +422,14 @@ function draw() {
       const [px, py] = v.toPx(p.x, p.y), sel = S.sel?.r === ri && S.sel.i === i;
       g.beginPath(); g.arc(px, py, sel ? 7 : 5, 0, Math.PI * 2); g.fillStyle = r.color; g.fill();
       g.lineWidth = sel ? 3 : 1.5; g.strokeStyle = sel ? '#fff' : '#0b0f15'; g.stroke();
-      if (ri === S.active || sel) { g.fillStyle = '#9fb0c4'; g.font = '11px ui-sans-serif, system-ui';
-        g.fillText(`${r.name}·${i + 1} ${fmt(arrival(r, i))}${p.hold ? ` +${p.hold}s` : ''}`, px + 8, py - 8); }
+      if (ri === S.active || sel) {
+        g.font = '11px ui-sans-serif, system-ui';
+        const text = `${r.name}·${i + 1} ${fmt(arrival(r, i))}${p.hold ? ` +${p.hold}s` : ''}`, w = g.measureText(text).width + 8;
+        const box = { x: px + 8, y: py - 22, w, h: 15 }, must = sel || i === 0 || i === r.pts.length - 1;
+        if (must || free(box)) { placed.push(box); g.fillStyle = 'rgba(6,16,26,.86)'; g.fillRect(box.x, box.y, box.w, box.h); g.fillStyle = '#dbe7f3'; g.fillText(text, box.x + 4, box.y + 11); }
+      }
     });
+    if (r.pts.length > 1 && ri === 0 && cp) { const [px, py] = v.toPx(r.pts[0].x, r.pts[0].y); tag(`A · ${r.name}`, px - 6, py - 22, '#61d8ff'); }
     // current position marker
     const now = rr[s];
     if (now && !isNaN(now.x)) { const [px, py] = v.toPx(now.x, now.y); g.strokeStyle = r.color; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 10, 0, Math.PI * 2); g.stroke(); }
@@ -460,19 +498,21 @@ mapCv.addEventListener('dblclick', e => {
 });
 
 // ================= timeline chart =================
+// The chart shows the validated 0:40 window plus a short margin; the scrubber still reaches the end of the round.
+const chartSeconds = () => Math.min(S.pack?.seconds ?? 90, DEFAULT_ABSTAIN.weakAfter + 20);
 function drawChart() {
   const r = chartCv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   chartCv.width = Math.round(r.width * dpr); chartCv.height = Math.round(r.height * dpr);
   const g = chartCv.getContext('2d')!; g.scale(dpr, dpr); g.clearRect(0, 0, r.width, r.height);
-  const n = S.pack?.seconds ?? 90, L = 40, B = 18, W = r.width - L - 10, H = r.height - B - 8;
-  const X = (s: number) => L + (s / (n - 1)) * W, Y = (v: number) => 6 + (1 - v) * H;
   const weak = DEFAULT_ABSTAIN.weakAfter;
+  const n = chartSeconds(), L = 40, B = 18, W = r.width - L - 10, H = r.height - B - 8;
+  const X = (s: number) => L + (Math.min(s, n - 1) / (n - 1)) * W, Y = (v: number) => 6 + (1 - v) * H;
   g.fillStyle = 'rgba(148,163,184,.06)'; g.fillRect(X(weak), 6, X(n - 1) - X(weak), H);
   g.fillStyle = '#9eb1c8'; g.font = '10px ui-sans-serif, system-ui'; if (W > 430) g.fillText('Beyond validated window', X(weak) + 6, 16);
   g.strokeStyle = '#1f2937'; g.fillStyle = '#8b98a8'; g.font = '11px ui-sans-serif, system-ui';
   for (const v of [0, 0.5, 1]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(L + W, Y(v)); g.stroke(); g.fillText(pct(v), 4, Y(v) + 4); }
   for (let s = 0; s < n; s += 15) g.fillText(fmt(s), X(s) - 10, r.height - 3);
-  const R = S.A?.combined ?? [];
+  const R = (S.A?.combined ?? []).filter(x => x.s < n);
   for (const x of R) { const tot = x.exposed + x.safe + x.unknown; if (!tot) continue; const u = x.unknown / tot;
     g.fillStyle = 'rgba(255,181,71,.28)'; g.fillRect(X(x.s) - 2, Y(u), 4, Y(0) - Y(u)); }
   g.fillStyle = 'rgba(74,168,255,.16)';
@@ -487,7 +527,7 @@ function drawChart() {
       g.beginPath(); g.moveTo(X(a.s), Y(a.share)); g.lineTo(X(b.s), Y(b.share)); g.stroke(); }
     g.setLineDash([]);
   };
-  if (S.B) line(S.B.combined, () => 'rgba(255,181,71,.8)', [6, 4]);
+  if (S.B) line(S.B.combined.filter(x => x.s < n), () => 'rgba(255,181,71,.8)', [6, 4]);
   line(R, riskColor, []);
   g.strokeStyle = '#e5e7eb'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(S.t), 4); g.lineTo(X(S.t), Y(0)); g.stroke();
 }
@@ -513,9 +553,15 @@ function drawCurve(cv: HTMLCanvasElement, curves: { c: CurvePoint[]; color: stri
 let modelOpen = false;   // the model-statistics drawer stays as the coach left it
 const firstWarning = () => S.A?.combined.find(r => !r.abstain && !r.weak && r.share !== null && r.share >= 0.5);
 
+// One plain sentence that reconciles the three counts a reader meets: rounds in view, classifiable, unresolved.
+function denominators(r: SecondResult) {
+  const total = r.exposed + r.safe + r.unknown;
+  return `<p class="small muted denom"><b>${S.rounds.length} rounds</b> are in view${total !== S.rounds.length ? ` (${total} still being played at ${fmt(r.s)})` : ''}. At ${fmt(r.s)}, <b>${r.exposed + r.safe} are classifiable</b> (a defender clearly had the route, or every defender was observed and none did) and <b>${r.unknown} are unresolved</b> (a defender was out of sight in the feed, so Dry Run does not guess).</p>`;
+}
 function renderRead() {
   const el = byId('panel-read'), p = S.pack!, pl = plan(), A = S.A;
-  const head = `<div class="eyebrow">${esc(p.team.name)} defending ${esc(p.map.name)} · ${S.rounds.length} rounds in view</div>`;
+  const head = `<div class="eyebrow">${esc(p.team.name)} defending ${esc(p.map.name)} · ${S.rounds.length} rounds in view</div>
+    <p class="small muted live">Live result for the plan on the map: it recalculates on every edit. “Run stress test” parks the timeline on the first warning.</p>`;
   if (S.rounds.length < p.min_rounds) {
     el.innerHTML = `${head}<div class="big abstain">Not enough history</div><p>Only ${S.rounds.length} of their defensive rounds match the current filters. Dry Run needs at least ${p.min_rounds} before it reports anything. Widen the evidence filters.</p>`; return;
   }
@@ -533,8 +579,8 @@ function renderRead() {
   const worst = conf.reduce<SecondResult | null>((m, r) => (!m || r.share! > m.share! ? r : m), null);
   const who = (r: SecondResult) => { const ri = A.perRoute.findIndex(pr => pr[r.s] && !pr[r.s].abstain && (pr[r.s].share ?? 0) >= 0.5); return ri >= 0 ? pl.routes[ri].name : 'the group'; };
   const big = hot
-    ? `<div class="big">${hot.lo! >= 0.5 ? 'Likely' : 'Possibly'} seen by <span class="red">${fmt(hot.s)}</span></div><p>At that moment a defender was within 8 m of, or had an established sightline to, ${esc(who(hot))} in <b>${hot.exposed} of ${hot.exposed + hot.safe}</b> classifiable rounds (${pct(hot.share!)}, 95% CI ${pct(hot.lo!)}–${pct(hot.hi!)}).</p>`
-    : worst ? `<div class="big">No supported early warning</div><p>Highest exposure is ${pct(worst.share!)} at ${fmt(worst.s)} (${worst.exposed} of ${worst.exposed + worst.safe} rounds, CI ${pct(worst.lo!)}–${pct(worst.hi!)}).</p>`
+    ? `<div class="big">${hot.lo! >= 0.5 ? 'Likely' : 'Possibly'} seen by <span class="red">${fmt(hot.s)}</span></div><p>At that moment a defender was within 8 m of, or had an established sightline to, ${esc(who(hot))} in <b>${hot.exposed} of ${hot.exposed + hot.safe}</b> classifiable rounds (${pct(hot.share!)}, 95% CI ${pct(hot.lo!)}–${pct(hot.hi!)}).</p>${denominators(hot)}`
+    : worst ? `<div class="big">No supported early warning</div><p>Highest exposure is ${pct(worst.share!)} at ${fmt(worst.s)} (${worst.exposed} of ${worst.exposed + worst.safe} classifiable rounds, CI ${pct(worst.lo!)}–${pct(worst.hi!)}).</p>${denominators(worst)}`
     : `<div class="big abstain">Not enough evidence along this route</div>`;
   const reference = hot ?? worst;
   const bounds = reference && exposureBounds(reference);
@@ -547,7 +593,7 @@ function renderRead() {
   const last = A.curve[A.curve.length - 1];
   const caughtObs = A.ev.filter(e => e.kind === 'supports').length, clean = A.ev.filter(e => e.kind === 'contradicts').length;
   const curve = !last ? '<p class="small">First-contact probability unavailable for this pack.</p>' : `<div class="sub-h">${p.calib.synthetic ? 'Synthetic model' : 'Model estimate'}: chance the first fight has started, by time</div><canvas id="curveA" class="curve"></canvas>
-    <div class="small muted">By ${fmt(A.end)}: <b>${pct(last.caught)}</b>. ${p.calib.synthetic ? 'Demo weights, not fitted.' : 'The historical benchmark improved first-contact log loss by 1.3% over opponent timing.'} The exposure rule flagged the route in <b>${caughtObs}</b> rounds and stayed clear while fully observed in <b>${clean}</b>; ${S.rounds.length - caughtObs - clean} rounds can't tell.</div>`;
+    <div class="small muted">By ${fmt(A.end)}: <b>${pct(last.caught)}</b>. ${p.calib.synthetic ? 'Demo weights, not fitted.' : 'The historical benchmark improved first-contact log loss by 1.3% over opponent timing.'} The exposure rule flagged the route in <b>${caughtObs}</b> rounds and stayed clear while fully observed in <b>${clean}</b>; ${S.rounds.length - caughtObs - clean} rounds can't tell. These three add up to all ${S.rounds.length} rounds in view and cover the whole route, so they differ from the single-second counts above.</div>`;
   const players = pl.routes.map((r, i) => { const rr = A.perRoute[i]; if (!rr?.length) return '';
     const f = rr.find(x => !x.abstain && !x.weak && x.share !== null && x.share >= 0.5);
     return `<li><i style="background:${r.color}"></i>${esc(r.name)}: ${f ? `first above 50% at <b>${fmt(f.s)}</b> (${pct(f.share!)})` : 'no supported early warning'}</li>`; }).join('');
@@ -605,7 +651,7 @@ function renderEvidence() {
   const n = (k: Ev['kind']) => ev.filter(e => e.kind === k).length;
   byId('cSup').textContent = ev.length ? String(n('supports')) : ''; byId('cCon').textContent = ev.length ? String(n('contradicts')) : ''; byId('cUnc').textContent = ev.length ? String(n('unclear')) : '';
   byId('evCount').textContent = ev.length ? String(ev.length) : '';
-  byId('evSummary').textContent = S.pack ? `Showing ${S.rounds.length} of ${S.pack.history.length} defensive rounds (${S.rounds[0]?.date ?? '—'} to ${S.rounds.at(-1)?.date ?? '—'}).` : '';
+  byId('evSummary').textContent = S.pack ? `Showing ${S.rounds.length} of ${S.pack.history.length} defensive rounds (${dateSpan(S.rounds)}).` : '';
   if (!S.A) { ol.innerHTML = `<li class="empty">${S.rounds.length < (S.pack?.min_rounds ?? 0) ? 'Too few rounds match the filters.' : 'Draw a route to see the rounds behind every number.'}</li>`; byId('roundDetail').hidden = true; return; }
   const pn = S.pack!.patch_notes?.at(-1), stale = new Set(pn ? staleRounds(S.rounds, pn.patch) : []);
   const list = ev.filter(e => e.kind === S.evTab).sort((a, b) => (a.first?.s ?? 999) - (b.first?.s ?? 999) || b.round.date.localeCompare(a.round.date));
@@ -642,18 +688,38 @@ function renderDetail() {
 }
 
 // ================= Compare panel =================
+let cmpSnap: { key: string; horizon: number; sightedA: number; sightedB: number; note: string } | null = null;
 function renderCompare() {
   const el = byId('panel-compare'), A = S.A, B = S.B, c = S.cmp, a = plan(), b = cmpPlan();
-  if (!b) { el.innerHTML = `<div class="big">Compare two plans</div><p>Pick a plan in <b>Compare with</b>, or press <b>Duplicate</b> and edit the copy. Both plans are tested on the <i>same</i> historical rounds.</p>`; return; }
+  if (!b) {
+    const others = S.plans.filter(x => x.id !== S.planId);
+    el.innerHTML = `<div class="big">Pick a second plan to compare</div><p>Both plans are tested on the <i>same</i> historical rounds, over the same time window. Choose Plan B:</p>
+      ${others.length ? `<div class="presets">${others.map(x => `<button data-cmp="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+      <p class="small muted">${others.length ? 'Or press' : 'Press'} <b>Duplicate</b> at the top and edit the copy: the comparison starts automatically.</p>`;
+    el.querySelectorAll<HTMLButtonElement>('[data-cmp]').forEach(btn => (btn.onclick = () => { S.cmpId = btn.dataset.cmp!; renderPlanControls(); recompute(); }));
+    return;
+  }
   if (!A || !B || !c) { el.innerHTML = `<div class="big abstain">Nothing to compare yet</div><p>Both plans need a route with at least two waypoints.</p>`; return; }
   const shareAt = (E: Eval) => { const r = E.combined.filter(x => x.s <= c.horizon && x.share !== null && !x.abstain); return r.length ? Math.max(...r.map(x => x.share!)) : null; };
   const pa = shareAt(A), pb = shareAt(B);
   const verdict = c.verdict === 'A safer' ? `<b style="color:#4aa8ff">${esc(a.name)}</b> was caught less often` : c.verdict === 'B safer' ? `<b style="color:#ffb547">${esc(b.name)}</b> was caught less often`
     : c.verdict === 'no detectable difference' ? 'No detectable difference' : 'Not enough shared evidence';
-  el.innerHTML = `<div class="eyebrow">Same ${c.both + c.onlyA + c.onlyB + c.neither} rounds, compared up to ${fmt(c.horizon)}</div>
+  const total = c.both + c.onlyA + c.onlyB + c.neither, sightedA = c.both + c.onlyA, sightedB = c.both + c.onlyB;
+  const key = `${S.packPath}|${a.id}|${b.id}`, prev = cmpSnap?.key === key ? cmpSnap : null;
+  let note = prev?.note ?? '';
+  if (prev && (prev.horizon !== c.horizon || prev.sightedA !== sightedA || prev.sightedB !== sightedB)) {
+    const parts: string[] = [];
+    if (prev.horizon !== c.horizon) parts.push(`the shared window moved from 0:00–${fmt(prev.horizon)} to 0:00–${fmt(c.horizon)}`);
+    if (prev.sightedA !== sightedA) parts.push(`${esc(a.name)} sighted in ${prev.sightedA} → ${sightedA} rounds`);
+    if (prev.sightedB !== sightedB) parts.push(`${esc(b.name)} sighted in ${prev.sightedB} → ${sightedB} rounds`);
+    note = `<div class="changed"><b>Changed by your last edit:</b> ${parts.join('; ')}.${prev.horizon !== c.horizon ? ` Both plans are always cut to the same window (the end of the shorter plan, at most ${fmt(DEFAULT_ABSTAIN.weakAfter - 1)}), so changing one plan's timing can move the other plan's counts without changing its route.` : ''}</div>`;
+  }
+  cmpSnap = { key, horizon: c.horizon, sightedA, sightedB, note };
+  el.innerHTML = `<div class="eyebrow">Same ${total} rounds · same 0:00–${fmt(c.horizon)} window for both plans</div>
     <div class="big">${verdict}</div>
+    <p class="window">Compared over the same <b>0:00–${fmt(c.horizon)}</b> window.</p>${note}
     <div class="sub-h">Exposure per second (share of observed rounds)</div><canvas id="curveAB" class="curve"></canvas>
-    <div class="legend2"><span><i style="background:#4aa8ff"></i>${esc(a.name)}: sighted in ${c.both + c.onlyA} rounds${pa !== null ? `, peak exposure ${pct(pa)}` : ''}</span><span><i style="background:#ffb547"></i>${esc(b.name)}: ${c.both + c.onlyB} rounds${pb !== null ? `, peak ${pct(pb)}` : ''}</span></div>
+    <div class="legend2"><span><i style="background:#4aa8ff"></i>${esc(a.name)}: sighted in ${sightedA} of ${total} rounds by ${fmt(c.horizon)}${pa !== null ? `, peak exposure ${pct(pa)}` : ''}</span><span><i style="background:#ffb547"></i>${esc(b.name)}: sighted in ${sightedB} of ${total} rounds by ${fmt(c.horizon)}${pb !== null ? `, peak ${pct(pb)}` : ''}</span></div>
     <table class="cmp"><tr><th></th><th>${esc(b.name)} caught</th><th>${esc(b.name)} clear</th></tr>
       <tr><th>${esc(a.name)} caught</th><td>${c.both}</td><td class="disc">${c.onlyA}</td></tr>
       <tr><th>${esc(a.name)} clear</th><td class="disc">${c.onlyB}</td><td>${c.neither}</td></tr></table>
@@ -689,13 +755,15 @@ function renderSelf() {
   const mf = med(fl.map(r => r.flag!));
   const kind = (k: string) => ev.filter(r => r.contactKind === k);
   const rate = (xs: OwnResult[], f: (r: OwnResult) => boolean | null) => { const v = xs.map(f).filter((b): b is boolean => b !== null); return v.length ? `${v.filter(Boolean).length}/${v.length}` : '—'; };
-  const exp = kind('expected'), sur = kind('surprise');
+  const exp = kind('expected'), sur = kind('surprise'), unk = kind('unknown');
   el.innerHTML = `<div class="eyebrow">${esc(p.own.team)}'s last ${R.length} attack rounds on ${esc(p.map.name)} vs ${esc(p.team.name)}'s history</div>
     <div class="big">${fl.length} of ${ev.length} would have been flagged</div>
     <p>${mf !== null ? `Median flag at <b>${fmt(mf)}</b>, before the real first fight. ` : ''}Each of your rounds is replayed exactly as recorded against ${esc(p.team.name)}'s defensive rounds from <i>other</i> series, which can include later matches. ${R.length - ev.length} rounds had no usable estimate.</p>
     <table class="cmp"><tr><th>First real fight came from…</th><th>Rounds</th><th>Opening duel won</th><th>Round won</th></tr>
       <tr><th>a spot their history shows as watched</th><td>${exp.length}</td><td>${rate(exp, r => r.round.opening)}</td><td>${rate(exp, r => r.round.won)}</td></tr>
-      <tr><th>a spot their history does not show</th><td>${sur.length}</td><td>${rate(sur, r => r.round.opening)}</td><td>${rate(sur, r => r.round.won)}</td></tr></table>
+      <tr><th>a spot their history does not show</th><td>${sur.length}</td><td>${rate(sur, r => r.round.opening)}</td><td>${rate(sur, r => r.round.won)}</td></tr>
+      <tr><th>no usable estimate at the first fight</th><td>${unk.length}</td><td>${rate(unk, r => r.round.opening)}</td><td>${rate(unk, r => r.round.won)}</td></tr>
+      <tr class="total"><th>All rounds with an estimate</th><td>${exp.length + sur.length + unk.length}</td><td></td><td></td></tr></table>
     <p class="small muted">Descriptive counts from a small sample, not a test. ${p.mode === 'synthetic' ? 'Synthetic data: this illustrates the workflow only.' : 'In the offline Cloud9 analysis the expected-versus-surprise split was not significant, and its direction reversed under a time-ordered check (docs/INSIGHT_C9.md).'} Use it to pick rounds for VOD review.</p>
     <div class="sub-h">Your rounds (earliest flag first) · click to show · load to edit</div><ol class="evidence" id="ownList"></ol>`;
   const ol = byId('ownList');
@@ -807,7 +875,7 @@ byId('encounter').onclick = () => {
 };
 chartCv.onclick = e => {
   const x = e.clientX - chartCv.getBoundingClientRect().left;
-  setT((x - 40) / (chartCv.clientWidth - 50) * Number(scrub.max));
+  setT((x - 40) / (chartCv.clientWidth - 50) * (chartSeconds() - 1));
 };
 mapCv.onblur = () => { cursor = null; draw(); };
 mapCv.onkeydown = e => {
@@ -849,10 +917,7 @@ async function stressTest() {
     recompute(); showPanel('read');
     const warning = firstWarning();
     byId('runStatus').textContent = S.A ? 'Stress test complete' : 'Insufficient evidence';
-    if (warning && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setT(Math.max(0, warning.s - 5));
-      playTo(warning.s, false);
-    } else setT(warning?.s ?? 0);
+    setT(warning?.s ?? 0);   // park the playhead on the first warning; never auto-play while the result is being read
   } finally {
     running = false; controls.inert = stage.inert = false;
     byId('runStatus').classList.remove('processing');
@@ -861,11 +926,11 @@ async function stressTest() {
 byId('stress').onclick = () => void stressTest();
 
 const demoSteps = [
-  ['Run the timed opening against 48 synthetic defensive rounds. Try editing any waypoint to see the read update.', 'Run stress test'],
-  ['Inspect a supporting round at the exposure second. Use Clean and Unclear to check where the evidence differs.', 'Inspect evidence'],
-  ['Test a slower opening on the same observed rounds and inspect the disagreements.', 'Compare openings'],
-  ['See a counterexample. Replay a historical round where one plan passed an observed moment that caught the other.', 'Replay disagreement'],
-  ['Return to the map to edit either plan, or download the preparation brief from Read.', 'Finish'],
+  ['Step 1 of 5 · Next runs the opening against 48 synthetic defensive rounds. Afterwards, edit a waypoint or the P1 start delay and watch the result change.', 'Next ▸'],
+  ['Step 2 of 5 · Next opens the Evidence tab on a round where the route was first seen. Caught, Clean and Unclear show where the evidence differs.', 'Next ▸'],
+  ['Step 3 of 5 · Next compares this opening with a slower one over the same rounds.', 'Next ▸'],
+  ['Step 4 of 5 · Next replays one historical round where one plan was caught and the other passed.', 'Next ▸'],
+  ['Step 5 of 5 · Last: download the one-page preparation brief. It lives on the Stress test tab, under the result.', 'Download brief'],
 ] as const;
 let guideStep = 0;
 function renderGuide() {
@@ -915,7 +980,12 @@ byId('guideNext').onclick = async () => {
     } else if (!disagreement) {
       toast('No disagreement with the current plans and filters');
     }
-  } else { byId('guideClose').click(); return; }
+  } else {
+    showPanel('read');
+    const brief = document.getElementById('brief');
+    if (brief) { brief.classList.add('pulse'); brief.click(); toast('Brief saved as dry-run-preparation.txt. Edit either plan on the map and the numbers update.'); }
+    byId('guideClose').click(); return;
+  }
   guideStep++;
   renderGuide();
 };
@@ -947,6 +1017,9 @@ window.addEventListener('hashchange', () => {
   if (want !== S.packPath && [...sel.options].some(o => o.value === want)) { sel.value = want; void loadPack(want); }
 });
 void loadIndex();
+fetch('./links.json', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((l: { video?: string } | null) => {
+  if (l?.video && /^https:\/\//.test(l.video)) { const a = byId<HTMLAnchorElement>('linkVideo'); a.href = l.video; a.hidden = false; }
+}).catch(() => { /* optional file */ });
 
 
 // ================= Scout panel: Operator profile and utility spots =================
