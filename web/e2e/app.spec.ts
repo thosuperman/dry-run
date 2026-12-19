@@ -135,7 +135,8 @@ test('exports a preparation brief with its evidence and data provenance', async 
   expect(brief).toContain('Filters:');
   expect(brief).toContain('Waypoint schedule');
   expect(brief).toContain('Exposure across all eligible rounds');
-  expect(brief).toContain('supports: vs');
+  expect(brief).toContain('Exposure seen: vs');
+  expect(brief).toContain('Rounds with no exposure in observed moments');
   expect(brief).toContain('Unclear:');
 });
 
@@ -297,4 +298,36 @@ test('local GRID packs are not requested outside development and the judges area
   page.on('request', r => { if (r.url().includes('/packs/local/')) asked.push(r.url()); });
   await open(page);
   expect(asked).toEqual([]);
+});
+
+test('a round observed for one second is never described as a clear opening, in the UI or the brief', async ({ page }) => {
+  // Synthetic regression: five-second route; every historical round is fully observed and unexposed at second 0, then ends.
+  const res = await page.request.get('/packs/synthetic/synthetic_0.json');
+  const pack = await res.json();
+  pack.vis.pairs = [];
+  for (const h of pack.history) {
+    h.until = 1;
+    h.obs = h.obs.map(() => (1 << h.defenders.length) - 1);
+    h.x = h.x.map((row: number[]) => row.map(() => 20000)); h.y = h.y.map((row: number[]) => row.map(() => 20000));
+  }
+  await page.route('**/packs/synthetic/synthetic_0.json', route => route.fulfill({ json: pack }));
+  const plan = { id: 'cov', name: 'Five seconds', updated: 1, routes: [{ id: 'r1', name: 'P1', color: '#4aa8ff', start: 0, pace: 540, pts: [{ x: 0, y: 0, hold: 0 }, { x: 2160, y: 0, hold: 0 }] }] };
+  await page.addInitScript(p => localStorage.setItem('dryrun.plans.v1.synthetic/synthetic_0.json', JSON.stringify([p])), plan);
+  await open(page);
+  await page.getByRole('tab', { name: /Evidence/ }).click();
+  await page.getByRole('button', { name: /No exposure seen/ }).click();
+  const first = page.locator('#evidence li').first();
+  await expect(first).toContainText('No exposure in observed moments');
+  await expect(first).toContainText('1 of 5 route seconds');
+  await expect(first).toContainText('the other 4 s');
+  await expect(page.locator('#evidence')).not.toContainText(/\bclear\b|\bclean\b|stayed/i);
+  await expect(page.locator('#evTabNote')).toContainText('not a claim that the whole opening was clear');
+  await page.getByRole('tab', { name: 'Stress test' }).click();
+  const download = page.waitForEvent('download');
+  await page.locator('#brief').click();
+  const path = await (await download).path();
+  const brief = readFileSync(path!, 'utf8');
+  expect(brief).toContain('Rounds with no exposure in observed moments: 48');
+  expect(brief).toContain('not a claim about the whole opening');
+  expect(brief).not.toMatch(/Clear rounds|Stayed clear|\bclean\b|\bclear\b/i);
 });

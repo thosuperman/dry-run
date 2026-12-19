@@ -96,7 +96,8 @@
           <label id="fFreshWrap" hidden><input type="checkbox" id="fFresh" /> <span id="fFreshLabel"></span></label>
         </div>
         <div id="evSummary" class="small muted"></div>
-        <div class="tabs sub"><button data-ev="supports" class="on">Caught <b id="cSup"></b></button><button data-ev="contradicts">Clean <b id="cCon"></b></button><button data-ev="unclear">Unclear <b id="cUnc"></b></button></div>
+        <div class="tabs sub"><button data-ev="supports" class="on">Caught <b id="cSup"></b></button><button data-ev="contradicts" title="No exposure in observed moments">No exposure seen <b id="cCon"></b></button><button data-ev="unclear">Unclear <b id="cUnc"></b></button></div>
+        <p id="evTabNote" class="small muted"></p>
         <ol id="evidence" class="evidence"></ol>
         <div id="roundDetail" class="detail" hidden></div>
       </div>
@@ -125,7 +126,7 @@
       <h4>Terms</h4>
       <dl class="terms">
         <dt>Exposure</dt><dd>At a given second, the share of the opponent’s past rounds in which a defender was within 8 m of your route or had an established sightline to it.</dd>
-        <dt>Classifiable</dt><dd>A round that gives a definite answer at that second: a defender clearly had the route (exposed), or every defender was observed and none did (clear).</dd>
+        <dt>Classifiable</dt><dd>A round that gives a definite answer at that second: a defender clearly had the route (exposed), or every defender was observed and none did (no exposure seen in that moment). A round judged only on a few such moments is reported as “No exposure in observed moments”, never as a clear opening.</dd>
         <dt>Unresolved</dt><dd>At least one defender was out of sight in the feed at that second. Dry Run never counts that as safe; it shows a range that covers both outcomes.</dd>
         <dt>Density</dt><dd>A heat overlay of where defenders were observed at the current second, across the rounds in view.</dd>
         <dt>Links</dt><dd>In a replayed round, draws a dashed line from the defender who caught your route to the player they saw.</dd>

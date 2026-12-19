@@ -131,14 +131,16 @@ export function evaluatePoints(pack: Pack, vis: Set<number>, points: [number, nu
 export function evidence(pack: Pack, results: SecondResult[], rounds?: HistRound[]) {
   const hist = rounds ?? pack.history;
   return hist.map((h, i) => {
-    let first: { s: number; who: number } | null = null, unknownSec = 0, safeSec = 0;
+    let first: { s: number; who: number } | null = null, unknownSec = 0, safeSec = 0, endedSec = 0, routeSec = 0;
     for (const r of results) {
-      const pr = r.perRound[i]; if (!pr || pr.status === null) continue;
+      const pr = r.perRound[i]; if (!pr) continue;               // route not on the map at this second
+      routeSec++;
+      if (pr.status === null) { endedSec++; continue; }          // the historical round had already ended or reached its own first fight
       if (pr.status === 1 && !first) first = { s: r.s, who: pr.who };
       if (pr.status === -1) unknownSec++; if (pr.status === 0) safeSec++;
     }
     const kind = first ? 'supports' : unknownSec === 0 && safeSec > 0 ? 'contradicts' : 'unclear';
-    return { round: h, index: i, kind, first, unknownSec, safeSec };
+    return { round: h, index: i, kind, first, unknownSec, safeSec, endedSec, routeSec };
   });
 }
 

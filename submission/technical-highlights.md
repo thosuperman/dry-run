@@ -18,7 +18,7 @@ Each point links to where it can be checked.
 ## Missing data handled as a first-class case
 
 - GRID positions refresh only on events, so about half of defender-seconds are unobserved.
-- Every round at every second is classified as exposed, clear or unresolved. An unobserved defender can never make a lane "clear", and a test pins that rule (`engine/tests/test_model.py::test_unobserved_defender_is_unknown_never_safe`).
+- Every round at every second is classified as exposed, no-exposure-seen or unresolved. An unobserved defender can never make a lane "clear", and a round is only ever reported as "No exposure in observed moments" with its fully observed seconds counted, and a test pins that rule (`engine/tests/test_model.py::test_unobserved_defender_is_unknown_never_safe`).
 - The read shows both the interval over classifiable rounds and the full range across unresolved ones (`exposureBounds` in `web/src/model.ts`).
 - Plan comparisons use only moments where every defender is observed in both plans, so missingness cannot favour either plan (`web/src/stats.ts`).
 

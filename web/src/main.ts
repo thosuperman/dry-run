@@ -4,6 +4,7 @@ import { CELL, R_NEAR, cellId, pairKey, cellXY, DEFAULT_ABSTAIN, evaluate, expos
 import { arrival, clonePlan, History, loadPlans, newPlan, newRoute, PACES, Plan, routeEnd, savePlans, timed } from './plan';
 import { SYNTHETIC_PRESETS } from './presets';
 import { OwnResult, roundToPlan, scoutOwn } from './selfscout';
+import { briefSummary, compareOutcome, kindLabel, noExposureLine, NO_EXPOSURE, TAB_NOTES, unclearLine } from './labels';
 import { compare, Comparison, observedOutcomes, staleRounds } from './stats';
 import { BUCKETS, Kind, KIND_LABEL, kindOf, label as abilityLabel, opProfile, Spot, tendencyCheck, utilitySpots } from './scout';
 
@@ -553,6 +554,7 @@ function drawCurve(cv: HTMLCanvasElement, curves: { c: CurvePoint[]; color: stri
 let modelOpen = false;   // the model-statistics drawer stays as the coach left it
 const firstWarning = () => S.A?.combined.find(r => !r.abstain && !r.weak && r.share !== null && r.share >= 0.5);
 
+const medObs = (c: Comparison) => { const v = c.rounds.map(r => r.observed).sort((a, b) => a - b); return v.length ? `${v[Math.floor(v.length / 2)]} of ${c.horizon + 1} window seconds` : 'none'; };
 // One plain sentence that reconciles the three counts a reader meets: rounds in view, classifiable, unresolved.
 function denominators(r: SecondResult) {
   const total = r.exposed + r.safe + r.unknown;
@@ -587,13 +589,13 @@ function renderRead() {
   const sensitivity = reference && bounds ? `<section class="coverage-read">
     <div class="coverage-title">Exposure across all eligible rounds <strong>${pct(bounds.low)}–${pct(bounds.high)}</strong></div>
     <div class="coverage-bar" aria-hidden="true"><i style="width:${bounds.low * 100}%"></i><i style="width:${(bounds.high - bounds.low) * 100}%"></i></div>
-    <p class="small">At ${fmt(reference.s)} · ${reference.exposed} exposed · ${reference.safe} clear · ${reference.unknown} unresolved.
+    <p class="small">At ${fmt(reference.s)} · ${reference.exposed} exposed · ${reference.safe} no exposure seen · ${reference.unknown} unresolved.
     The range covers both possible outcomes for every unresolved round.</p>
     </section>` : '';
   const last = A.curve[A.curve.length - 1];
   const caughtObs = A.ev.filter(e => e.kind === 'supports').length, clean = A.ev.filter(e => e.kind === 'contradicts').length;
   const curve = !last ? '<p class="small">First-contact probability unavailable for this pack.</p>' : `<div class="sub-h">${p.calib.synthetic ? 'Synthetic model' : 'Model estimate'}: chance the first fight has started, by time</div><canvas id="curveA" class="curve"></canvas>
-    <div class="small muted">By ${fmt(A.end)}: <b>${pct(last.caught)}</b>. ${p.calib.synthetic ? 'Demo weights, not fitted.' : 'The historical benchmark improved first-contact log loss by 1.3% over opponent timing.'} The exposure rule flagged the route in <b>${caughtObs}</b> rounds and stayed clear while fully observed in <b>${clean}</b>; ${S.rounds.length - caughtObs - clean} rounds can't tell. These three add up to all ${S.rounds.length} rounds in view and cover the whole route, so they differ from the single-second counts above.</div>`;
+    <div class="small muted">By ${fmt(A.end)}: <b>${pct(last.caught)}</b>. ${p.calib.synthetic ? 'Demo weights, not fitted.' : 'The historical benchmark improved first-contact log loss by 1.3% over opponent timing.'} The exposure rule flagged the route in <b>${caughtObs}</b> rounds and saw no exposure in the observed moments in <b>${clean}</b>; ${S.rounds.length - caughtObs - clean} rounds can't tell. These three add up to all ${S.rounds.length} rounds in view and cover the whole route, so they differ from the single-second counts above.</div>`;
   const players = pl.routes.map((r, i) => { const rr = A.perRoute[i]; if (!rr?.length) return '';
     const f = rr.find(x => !x.abstain && !x.weak && x.share !== null && x.share >= 0.5);
     return `<li><i style="background:${r.color}"></i>${esc(r.name)}: ${f ? `first above 50% at <b>${fmt(f.s)}</b> (${pct(f.share!)})` : 'no supported early warning'}</li>`; }).join('');
@@ -617,19 +619,19 @@ function renderRead() {
         (point.hold ? ' hold ' + point.hold + 's' : '')).join(' → '));
     const examples = (['supports', 'contradicts', 'unclear'] as const).flatMap(kind => {
       const match = A.ev.find(e => e.kind === kind);
-      return match ? [kind + ': vs ' + match.round.vs + ' · ' + match.round.date + ' · round ' + match.round.round] : [];
+      return match ? [kindLabel(kind) + ': vs ' + match.round.vs + ' · ' + match.round.date + ' · round ' + match.round.round + (kind === 'contradicts' ? ' (' + match.safeSec + ' of ' + match.routeSec + ' route seconds fully observed)' : '')] : [];
     });
     const alternate = cmpPlan(), pair = S.cmp;
     const comparison = alternate && pair ? [
       'Compared with ' + alternate.name + ' through ' + fmt(pair.horizon) + '. ' + pair.rounds.length +
-      ' paired rounds. Only primary caught: ' + pair.onlyA + '. Only alternate caught: ' + pair.onlyB + '.'
+      ' paired rounds. Only primary caught: ' + pair.onlyA + '. Only alternate caught: ' + pair.onlyB + '. The others had no exposure in the observed moments, judged only on seconds where every defender was observed (median ' + medObs(pair) + ' per round).'
     ] : [];
     const body = [pl.name, dataLabel, el.querySelector('.eyebrow')!.textContent,
       'Evidence dates: ' + dates[0] + ' to ' + dates.at(-1),
       'Waypoint schedule (map coordinates, cm)\n' + schedule.join('\n'),
       'Filters: recency=' + S.filters.recency + ', outcome=' + S.filters.outcome + ', newer patch only=' + S.filters.fresh,
       ...Array.from(el.querySelectorAll('.big, p, .coverage-title, .players li, .notes li'), node => node.textContent),
-      'Supporting rounds: ' + caughtObs + '. Clear rounds: ' + clean + '. Unclear: ' + (S.rounds.length - caughtObs - clean) + '.',
+      briefSummary(caughtObs, clean, S.rounds.length - caughtObs - clean),
       ...examples, ...comparison,
       'Historical exposure describes defender positions during other attacks. It cannot establish whether this plan will win.'
     ].join('\n\n');
@@ -654,12 +656,13 @@ function renderEvidence() {
   byId('evSummary').textContent = S.pack ? `Showing ${S.rounds.length} of ${S.pack.history.length} defensive rounds (${dateSpan(S.rounds)}).` : '';
   if (!S.A) { ol.innerHTML = `<li class="empty">${S.rounds.length < (S.pack?.min_rounds ?? 0) ? 'Too few rounds match the filters.' : 'Draw a route to see the rounds behind every number.'}</li>`; byId('roundDetail').hidden = true; return; }
   const pn = S.pack!.patch_notes?.at(-1), stale = new Set(pn ? staleRounds(S.rounds, pn.patch) : []);
+  byId('evTabNote').textContent = TAB_NOTES[S.evTab as keyof typeof TAB_NOTES];
   const list = ev.filter(e => e.kind === S.evTab).sort((a, b) => (a.first?.s ?? 999) - (b.first?.s ?? 999) || b.round.date.localeCompare(a.round.date));
   if (!list.length) ol.innerHTML = `<li class="empty">No rounds in this group.</li>`;
   for (const e of list.slice(0, 80)) {
     const h = e.round, li = document.createElement('li'), d = e.first ? h.defenders[e.first.who] : null;
     const line = e.kind === 'supports' ? `Seen at ${fmt(e.first!.s)} by ${esc(d?.agent || 'a defender')} <span class="muted">(${esc(d?.role ?? '')})</span>`
-      : e.kind === 'contradicts' ? `Stayed clear — every defender observed for ${e.safeSec} s` : `${e.unknownSec} s with a defender unobserved`;
+      : e.kind === 'contradicts' ? noExposureLine(e.safeSec, e.routeSec, e.endedSec, fmt(h.until)) : unclearLine(e.unknownSec, e.safeSec, e.routeSec);
     li.innerHTML = `<div class="t">${line}</div><div class="m">vs ${esc(h.vs)} · ${esc(h.event)} · ${h.date} · patch ${esc(h.patch || '?')} · ${h.won ? 'they won' : 'they lost'}${h.setup ? ` · ${esc(h.setup)}` : ''}${stale.has(e.index) ? ' · <span class="stale">pre-' + esc(pn!.patch) + '</span>' : ''}</div>`;
     if (e.index === S.focus) { li.classList.add('on'); requestAnimationFrame(() => {
       const top = li.offsetTop - ol.offsetTop;
@@ -720,10 +723,10 @@ function renderCompare() {
     <p class="window">Compared over the same <b>0:00–${fmt(c.horizon)}</b> window.</p>${note}
     <div class="sub-h">Exposure per second (share of observed rounds)</div><canvas id="curveAB" class="curve"></canvas>
     <div class="legend2"><span><i style="background:#4aa8ff"></i>${esc(a.name)}: sighted in ${sightedA} of ${total} rounds by ${fmt(c.horizon)}${pa !== null ? `, peak exposure ${pct(pa)}` : ''}</span><span><i style="background:#ffb547"></i>${esc(b.name)}: sighted in ${sightedB} of ${total} rounds by ${fmt(c.horizon)}${pb !== null ? `, peak ${pct(pb)}` : ''}</span></div>
-    <table class="cmp"><tr><th></th><th>${esc(b.name)} caught</th><th>${esc(b.name)} clear</th></tr>
+    <table class="cmp"><tr><th></th><th>${esc(b.name)} caught</th><th>${esc(b.name)}: ${NO_EXPOSURE.toLowerCase()}</th></tr>
       <tr><th>${esc(a.name)} caught</th><td>${c.both}</td><td class="disc">${c.onlyA}</td></tr>
-      <tr><th>${esc(a.name)} clear</th><td class="disc">${c.onlyB}</td><td>${c.neither}</td></tr></table>
-    <p class="small">Both plans are judged at the same moments of the same rounds, only where every defender is observed, so blind spots hide both equally. Exact McNemar test on the ${c.onlyA + c.onlyB} rounds where they disagree: p = ${c.pValue < 0.001 ? '< 0.001' : c.pValue.toFixed(3)}. One horizon (${fmt(c.horizon)}), one test. ${c.excluded} rounds had fewer than 3 fully observed moments and were left out.</p>
+      <tr><th>${esc(a.name)}: ${NO_EXPOSURE.toLowerCase()}</th><td class="disc">${c.onlyB}</td><td>${c.neither}</td></tr></table>
+    <p class="small">Both plans are judged at the same moments of the same rounds, only where every defender is observed, so blind spots hide both equally. “${NO_EXPOSURE}” means no exposure in those fully observed moments only (median ${medObs(c)} per compared round, at least 3 required), not that the whole window was clear. Exact McNemar test on the ${c.onlyA + c.onlyB} rounds where they disagree: p = ${c.pValue < 0.001 ? '< 0.001' : c.pValue.toFixed(3)}. One horizon (${fmt(c.horizon)}), one test. ${c.excluded} rounds had fewer than 3 fully observed moments and were left out.</p>
     <p class="small muted">This compares what their defenders were already doing in past rounds. It is not a causal effect: they were reacting to other attacks.</p>
     <div class="sub-h">Rounds where the plans disagree</div><ol class="evidence" id="discList"></ol>`;
   const horizon = c.horizon;
@@ -741,7 +744,7 @@ function renderCompare() {
   const disc = c.rounds.filter(r => r.a !== r.b);
   if (!disc.length) dl.innerHTML = '<li class="empty">The plans agree on every compared round.</li>';
   for (const r of disc.slice(0, 40)) { const h = S.rounds[r.index], li = document.createElement('li');
-    li.innerHTML = `<div class="t">${r.a === 'caught' ? `${esc(a.name)} caught at ${fmt(r.aAt!)}, ${esc(b.name)} clear` : `${esc(b.name)} caught at ${fmt(r.bAt!)}, ${esc(a.name)} clear`}</div><div class="m">vs ${esc(h.vs)} · ${h.date} · ${h.won ? 'they won' : 'they lost'}</div>`;
+    li.innerHTML = `<div class="t">${r.a === 'caught' ? `${esc(a.name)} caught at ${fmt(r.aAt!)}, ${esc(b.name)} ${compareOutcome(false, r.observed)}` : `${esc(b.name)} caught at ${fmt(r.bAt!)}, ${esc(a.name)} ${compareOutcome(false, r.observed)}`}</div><div class="m">vs ${esc(h.vs)} · ${h.date} · ${h.won ? 'they won' : 'they lost'}</div>`;
     li.onclick = () => { focusRound(r.index, (r.aAt ?? r.bAt ?? 0)); }; dl.appendChild(li); }
 }
 
@@ -927,7 +930,7 @@ byId('stress').onclick = () => void stressTest();
 
 const demoSteps = [
   ['Step 1 of 5 · Next runs the opening against 48 synthetic defensive rounds. Afterwards, edit a waypoint or the P1 start delay and watch the result change.', 'Next ▸'],
-  ['Step 2 of 5 · Next opens the Evidence tab on a round where the route was first seen. Caught, Clean and Unclear show where the evidence differs.', 'Next ▸'],
+  ['Step 2 of 5 · Next opens the Evidence tab on a round where the route was first seen. Caught, No exposure seen and Unclear show where the evidence differs.', 'Next ▸'],
   ['Step 3 of 5 · Next compares this opening with a slower one over the same rounds.', 'Next ▸'],
   ['Step 4 of 5 · Next replays one historical round where one plan was caught and the other passed.', 'Next ▸'],
   ['Step 5 of 5 · Last: download the one-page preparation brief. It lives on the Stress test tab, under the result.', 'Download brief'],

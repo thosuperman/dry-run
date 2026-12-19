@@ -17,7 +17,7 @@ Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1
 - Scouting tools describe what the opponent does: heatmaps, Operator spots, utility lineups. Coaches still have to work out by hand whether *their own* plan walks into it.
 - Dry Run turns the plan into the query. The output is evidence a coach can challenge:
   - **Caught:** rounds with a defender close to the route or on a recurring engagement line
-  - **Clean:** rounds where every defender was observed and the route stayed clear
+  - **No exposure seen:** rounds with no exposure in the moments where every defender was observed. Each row says how many route seconds that covers; seconds that are unobserved, or fall after the round's own first fight or end, are not judged, so it never means the whole opening was clear
   - **Unclear:** rounds where the data cannot tell
 
 ## Try the guided demo
@@ -38,7 +38,7 @@ Use **Density** to see where observed defenders clustered at the current second.
 |---|---|
 | **Tactical workspace** | Floor plan reconstructed from where pros actually stood (no game art). Up to 5 player routes, each with pace, start delay and holds. Drag, delete, undo/redo, keyboard shortcuts. Named plans saved per opponent: duplicate, rename, delete. |
 | **Risk read** | Per-second exposure ribbon on the map. Timeline of the share of their rounds that had eyes on the route, with Wilson intervals. The headline says "likely" only when the interval's lower bound is at least 50%. |
-| **Evidence explorer** | Caught / clean / unclear rounds with event, date, patch and result. One-click replay of a single round with the defender whose position triggered the warning. Round timeline with the first real fight and the plant. Filters by recency, outcome and patch. |
+| **Evidence explorer** | Caught / no-exposure-seen / unclear rounds with event, date, patch and result. One-click replay of a single round with the defender whose position triggered the warning. Round timeline with the first real fight and the plant. Filters by recency, outcome and patch. |
 | **Plan A vs B** | Both plans judged on the same rounds, at the same fully observed moments. Exact McNemar test at one pre-set horizon, plus a list of the rounds where the plans disagree. Clearly labelled as observational, not causal. |
 | **Patch awareness** | Mechanical changes measured in the data itself, for example fast initiator recasts collapsing after 11.08. Evidence older than a recorded change is flagged and can be filtered out. Wording separates "observed in data" from "possible relevance". |
 | **Honest uncertainty** | Unobserved defenders are never counted as safe. No number is shown with fewer than 8 classifiable rounds or fewer than 15 opponent rounds. Seconds after 0:40, where validation found no skill, are faded. |

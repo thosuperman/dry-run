@@ -45,7 +45,7 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
   - The read shows a Wilson interval for classifiable rounds and a separate range across eligible rounds with missing positions.
   - "Likely seen" appears only when the interval supports it.
 - **Evidence explorer.**
-  - Caught / clean / unclear rounds with event, date, patch and result.
+  - Caught / no exposure in observed moments / unclear rounds with event, date, patch and result. Each row shows how many route seconds were fully observed; unobserved seconds and seconds after the round's own first fight are never counted as clear.
   - One-click replay of any round, highlighting the defender whose position triggered the exposure rule.
 - **Plan A vs Plan B.**
   - Both plans are judged on the same rounds, at the same moments, over one stated time window; after an edit the panel says what changed.

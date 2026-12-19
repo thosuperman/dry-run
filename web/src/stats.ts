@@ -32,7 +32,7 @@ function binom(n: number, k: number) { let r = 1; for (let i = 1; i <= k; i++) r
 export interface Comparison {
   horizon: number; both: number; onlyA: number; onlyB: number; neither: number; excluded: number;
   pValue: number; verdict: 'A safer' | 'B safer' | 'no detectable difference' | 'not enough shared evidence';
-  rounds: { index: number; a: 'caught' | 'clear'; b: 'caught' | 'clear'; aAt: number | null; bAt: number | null }[];
+  rounds: { index: number; a: 'caught' | 'clear'; b: 'caught' | 'clear'; aAt: number | null; bAt: number | null; observed: number }[];
 }
 /** Paired comparison on the same rounds and the same fully observed moments up to a single pre-set horizon.
  *  Rounds with fewer than minObserved such moments are excluded (identical for both plans). */
@@ -41,7 +41,7 @@ export function compare(a: RoundOutcome[], b: RoundOutcome[], horizon: number, m
   a.forEach((oa, i) => {
     const ob = b[i];
     if (Math.min(oa.observed, ob.observed) < minObserved) { excluded++; return; }
-    rounds.push({ index: oa.index, a: oa.caughtAt !== null ? 'caught' : 'clear', b: ob.caughtAt !== null ? 'caught' : 'clear', aAt: oa.caughtAt, bAt: ob.caughtAt });
+    rounds.push({ index: oa.index, a: oa.caughtAt !== null ? 'caught' : 'clear', b: ob.caughtAt !== null ? 'caught' : 'clear', aAt: oa.caughtAt, bAt: ob.caughtAt, observed: Math.min(oa.observed, ob.observed) });
   });
   const both = rounds.filter(r => r.a === 'caught' && r.b === 'caught').length;
   const onlyA = rounds.filter(r => r.a === 'caught' && r.b === 'clear').length;

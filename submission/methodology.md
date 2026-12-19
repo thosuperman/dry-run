@@ -29,7 +29,7 @@ For every second of the drawn route (positions follow each player's waypoints, p
   - Ability damage, which travels over walls, is excluded.
   - So is spawn wallbang spray in the first 2 s of a round.
   - K is chosen on a chronological slice of training data.
-- **Clear:** every defender is observed and none qualifies.
+- **No exposure seen (at that second):** every defender is observed and none qualifies. Over a whole round this is reported as "No exposure in observed moments", with the number of fully observed route seconds behind it. It is never read as "the whole opening was clear": unobserved seconds and seconds after the round's own first fight or end are not judged.
 - **Unresolved:** at least one defender is unobserved and none of the observed ones qualifies.
 
 The read reports the exposed share of classifiable rounds with a 95% Wilson interval. It shows a separate range across all eligible rounds, from "every unresolved round was clear" to "every unresolved round was exposed". "Likely seen" requires the interval's lower bound to be at least 50%. With fewer than 8 classifiable rounds at a second, or fewer than 15 opponent rounds overall, Dry Run withholds the number and says why.
