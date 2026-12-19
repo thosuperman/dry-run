@@ -320,7 +320,7 @@ function draw() {
   }
   byId('zoomLevel').textContent = Math.round(camera.zoom * 100) + '%';
   const keyEl = byId('planKey'), cpk = cmpPlan();
-  keyEl.hidden = !cpk; if (cpk) keyEl.innerHTML = `<b style="color:#61d8ff">A</b> ${esc(plan().name)} (solid) · <b style="color:#ffb547">B</b> ${esc(cpk.name)} (dashed)`;
+  keyEl.hidden = !cpk; if (cpk) keyEl.innerHTML = `<b style="color:#61d8ff">A =</b> ${esc(plan().name)} (solid) · <b style="color:#ffb547">B =</b> ${esc(cpk.name)} (dashed)`;
   byId('mapContext').textContent = S.focus >= 0 ? 'Selected round replay' : density ? 'Observed defender density' : 'Historical defense · planned attack';
   const s = S.t, res = S.A?.combined[s];
   if (density && S.focus < 0) {
@@ -394,7 +394,7 @@ function draw() {
   if (cp) { g.setLineDash([8, 6]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,181,71,.9)';
     for (const r of cp.routes) { if (r.pts.length < 2) continue; g.beginPath(); r.pts.forEach((p, j) => { const [px, py] = v.toPx(p.x, p.y); j ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); }
     g.setLineDash([]);
-    for (const r of cp.routes) { if (r.pts.length < 2) continue; const [px, py] = v.toPx(r.pts[0].x, r.pts[0].y); tag(`B · ${r.name}`, px - 6, py + 22, '#ffb547'); } }
+    const first = cp.routes.find(r => r.pts.length >= 2); if (first) { const [px, py] = v.toPx(first.pts[0].x, first.pts[0].y); tag('B', px - 6, py + 22, '#ffb547'); } }
   // routes: risk ribbon + waypoints (faded while a past round of ours is shown)
   const pl = plan();
   const baseA = ownR ? 0.3 : 1; g.globalAlpha = baseA;
@@ -429,7 +429,7 @@ function draw() {
         if (must || free(box)) { placed.push(box); g.fillStyle = 'rgba(6,16,26,.86)'; g.fillRect(box.x, box.y, box.w, box.h); g.fillStyle = '#dbe7f3'; g.fillText(text, box.x + 4, box.y + 11); }
       }
     });
-    if (r.pts.length > 1 && ri === 0 && cp) { const [px, py] = v.toPx(r.pts[0].x, r.pts[0].y); tag(`A · ${r.name}`, px - 6, py - 22, '#61d8ff'); }
+    if (r.pts.length > 1 && cp && ri === pl.routes.findIndex(x => x.pts.length > 1)) { const [px, py] = v.toPx(r.pts[0].x, r.pts[0].y); tag('A', px - 6, py - 22, '#61d8ff'); }
     // current position marker
     const now = rr[s];
     if (now && !isNaN(now.x)) { const [px, py] = v.toPx(now.x, now.y); g.strokeStyle = r.color; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 10, 0, Math.PI * 2); g.stroke(); }

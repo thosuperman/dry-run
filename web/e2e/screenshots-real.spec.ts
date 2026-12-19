@@ -23,6 +23,7 @@ const longRound = (items: string[]) => {
 };
 const shot = async (page: Page, name: string) => {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.mouse.move(1, 1079);
   await expect(page.locator('#toast')).toBeHidden({ timeout: 4000 });
   await page.waitForTimeout(300);

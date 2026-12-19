@@ -1,6 +1,6 @@
 # Dry Run
 
-**Rehearse your VALORANT execute against the opponent's real defensive rounds — before match day.**
+**Stress-test a VALORANT opening against an opponent's historical defensive rounds — before match day.**
 
 **Live demo: [dryrun.hayaix.tech](https://dryrun.hayaix.tech)** (synthetic data, no sign-in). Deployment details: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -22,7 +22,7 @@ Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1
 
 ## Try the guided demo
 
-Open the synthetic workspace and select **Guided demo**. Run the prepared opening, inspect the first exposure and compare it against an alternate on matched rounds. The final step opens a round where the plans disagree. Edit either plan directly on the map.
+Open the synthetic workspace and select **Guided demo**. Run the prepared opening, inspect the first exposure and compare it against an alternate on matched rounds. Step four replays a round where the plans disagree, and the last step downloads the one-page preparation brief. Edit either plan or the P1 start delay and the result recalculates.
 
 Use **Density** to see where observed defenders clustered at the current second. Use **Links** to show which sampled engagement line or proximity triggered exposure in a replay. Zoom with the map controls, pan with Shift-drag and press **Expand** for a full-window map.
 

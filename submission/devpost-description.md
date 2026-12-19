@@ -4,7 +4,7 @@ Copy each section into the matching Devpost field. Every figure here is traceabl
 
 **Project name:** Dry Run
 
-**Tagline:** Stress-test your VALORANT strategy before match day: replay the plan against the opponent's real defensive rounds.
+**Tagline:** Stress-test a VALORANT opening against an opponent's historical defensive rounds, with the evidence behind every number.
 
 **Category:** 1 — VALORANT / Game Changers: Tactical Scouting, Utility Placement & Operator Profiler (own pro-tier scouting innovation)
 
@@ -48,7 +48,7 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
   - Caught / clean / unclear rounds with event, date, patch and result.
   - One-click replay of any round, highlighting the defender whose position triggered the exposure rule.
 - **Plan A vs Plan B.**
-  - Both plans are judged on the same rounds, at the same moments.
+  - Both plans are judged on the same rounds, at the same moments, over one stated time window; after an edit the panel says what changed.
   - Exact McNemar test at one pre-set horizon, and a list of the rounds where they disagree.
 - **Patch awareness.**
   - Mechanical changes measured in the data itself. Example: fast initiator recasts dropped from about 45% to about 12% after patch 11.08.
@@ -99,7 +99,7 @@ In Dry Run you draw the execute: who goes where, at what pace, holding for how l
 
 The analysis replays Cloud9's real attack rounds against each opponent's earlier defensive rounds, with no hindsight (388 rounds).
 - **A result we had to retract:** our first run found that surprise contacts cost Cloud9 opening duels across both teams. After we fixed a sightline bug (ability damage over walls, and spawn wallbangs, were being counted as line of sight), the pooled effect disappeared. We report that openly.
-- **Cloud9 GC:** routes through ground the opponent historically watched won 39% of rounds, against 64% otherwise (p = 0.038, uncorrected). When the first fight came exactly where the history expected a defender, GC won 0 of 10.
+- **Cloud9 GC:** routes through ground the opponent historically watched won 39% of rounds, against 64% otherwise (p = 0.038, uncorrected; one of about 20 looks). When the first fight came exactly where the history expected a defender, GC won 0 of 10.
 - **Cloud9 (VCT):** opening-duel rates changed direction when the graph was restricted to earlier neutral matches. We withdrew the VCT tactical recommendation.
 - **Lead time:** under the strict historical cutoff, median time from flag to real first fight was 7.9 seconds in 95 rounds.
 - **Strength of evidence:** exploratory; nothing survives multiple-comparison correction. The rounds are one click away in the Self-scout tab for VOD review.
@@ -151,11 +151,12 @@ Claim tested: historical encounter risk along a coach-drawn route.
 
 ## Demo instructions
 
-1. Open https://dryrun.hayaix.tech and choose **Guided demo**. It loads a synthetic opponent and a prepared plan.
-2. Choose **Run stress test** and **Inspect evidence** to replay a supporting round.
-3. Choose **Compare openings**, then **Replay disagreement** to see a round where the two plans differed.
-4. Click **New** and draw your own route; add players with **+ Player**.
-5. Press **?** for the keyboard shortcuts.
+The page opens with a one-line description of the tool and a note on why the public demo is synthetic (the real GRID data cannot be published).
+
+1. Open https://dryrun.hayaix.tech and choose **Guided demo**. It loads a synthetic opponent and a prepared plan. Press **Next ▸** through five steps: run the stress test, inspect the evidence at the first exposure second, compare against a slower opening, replay a round where the two plans disagree, and **Download brief** (the one-page preparation brief).
+2. Edit the **P1 start delay** or drag a waypoint. The result recalculates automatically, with a note in the status line. In **Compare**, the headline states the shared time window, and after an edit a box explains what changed (for example, why Plan B's sighted count moved when Plan A's timing moved the window).
+3. Click **New** and draw your own route; add players with **+ Player**. In **Compare with**, pick a Plan B.
+4. Press **?** for plain-English definitions (exposure, classifiable, unresolved, Density, Links) and the keyboard shortcuts.
 
 **Real GRID data (judges only):** open https://dryrun.hayaix.tech/judges/ and sign in with the credentials in the testing instructions.
 

@@ -18,6 +18,7 @@ const settle = (page: Page) => page.waitForTimeout(250);
 // No focus rings or transient toasts in published captures: blur focus and let any toast time out on its own.
 const shot = async (page: Page, name: string) => {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.mouse.move(1, 1079);
   await expect(page.locator('#toast')).toBeHidden({ timeout: 4000 });
   await settle(page);
