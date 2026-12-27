@@ -10,9 +10,9 @@ function stripRestrictedPacks(): Plugin {
     name: 'strip-restricted-packs',
     apply: 'build',
     closeBundle() {
-      const local = join(__dirname, 'dist', 'packs', 'local');
+      const local = join(import.meta.dirname, 'dist', 'packs', 'local');
       if (existsSync(local)) rmSync(local, { recursive: true, force: true });
-      const packs = join(__dirname, 'dist', 'packs');
+      const packs = join(import.meta.dirname, 'dist', 'packs');
       if (!existsSync(packs)) return;
       for (const dir of readdirSync(packs)) {
         const d = join(packs, dir);

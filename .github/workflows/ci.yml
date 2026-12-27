@@ -7,7 +7,7 @@ jobs:
   data-guard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: No licensed GRID data in the repository
         run: sh tools/check_no_data.sh
 
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: engine } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: uv venv .venv --python 3.13 && uv pip install -e '.[dev]' --python .venv/bin/python
       - run: .venv/bin/python -m pytest -q
       - name: Dependency audit (advisory)
@@ -26,8 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
       - run: npx tsc --noEmit
