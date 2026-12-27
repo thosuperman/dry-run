@@ -14,7 +14,7 @@ Status: ✅ done and verified · 🟡 needs the owner · ❌ not done
 | 4 | Public repository with all source, assets and run instructions | github.com/thosuperman/dry-run, README "Run it" and "Built with JetBrains IntelliJ IDEA" | ✅ content and a fresh-clone test · 🟡 **switch from private to public** |
 | 5 | Open-source licence detected by GitHub | `LICENSE` (MIT), detected | ✅ |
 | 6 | Text description of features, demonstrating JetBrains use | `submission/devpost-description.md` | ✅ |
-| 7 | Demo video under 3 minutes, public on YouTube, showing the project working, no unlicensed trademarks or music | `../submission-real/demo-video.mp4` (outside the repo, for YouTube only): 2:54, 1920×1080, the real app on real Cloud9 GC vs SwimTrek Blue data, narration and captions, no music, no game art or logos | ✅ file verified (duration, A/V sync within 0.01 s, captions) · 🟡 upload as Public and paste the link |
+| 7 | Demo video under 3 minutes, public on YouTube, showing the project working, no unlicensed trademarks or music | `../submission-real/demo-video.mp4` (outside the repo, for YouTube only): 2:54, 1920×1080, the real app on real Cloud9 GC vs SwimTrek Blue data, narration and captions, no music, no game art or logos | ✅ file verified (duration, A/V sync within 0.01 s, captions) · ✅ public at https://youtu.be/-bhbdf2QAM4 |
 | 8 | Methodology write-up | `submission/methodology.md` | ✅ |
 | 9 | Tooling explanation: which JetBrains tools and what each did | `devpost-description.md`, "JetBrains tooling"; `submission/jetbrains/` | ✅ |
 | 10 | Category 1: at least one data-backed tactical insight for Cloud9 with supporting evidence (sample size) | SwimTrek Blue (Cloud9 GC's playoff opponent) held an Operator in 16 of 44 Lotus rounds, CHAROD 11 of 44; Cloud9 GC 39% vs 64% (75 rounds, `docs/INSIGHT_C9.md`); Scout and Self-scout tabs | ✅ exploratory, caveats stated |
@@ -46,8 +46,8 @@ Status: ✅ done and verified · 🟡 needs the owner · ❌ not done
 2. 🟡 **Confirm AI-tool no-training/no-retention settings** for every AI tool that saw licensed data (GRID licence).
 3. 🟡 **Make the GitHub repository public** (*Settings → General → Danger Zone → Change visibility*). The bonus URL and the repository link need it.
 4. 🟡 **Put the judges' credentials** (`~/.config/dryrun/judges-credentials.txt`) in the Devpost testing instructions.
-5. 🟡 **Upload the video** to YouTube as Public, with `demo-video.srt` as captions and `video-thumbnail.png` as the thumbnail. Put the link into `devpost-description.md` and the README.
-6. 🟡 **Fill in Devpost** from `submission/README.md` (field → file), choose Category 1, add the bonus URL, upload `cover.png` and the screenshots.
+5. ✅ **Video uploaded** to YouTube as Public: https://youtu.be/-bhbdf2QAM4
+6. ✅ **Devpost draft filled in** (27 December 2026), except the judges' credentials (step 4).
 7. 🟡 **Submit** before January 13, 2027, 04:00 JST.
 8. After judging (February 2027): delete the Lightsail resources (`docs/DEPLOYMENT.md`, "Stop paying for it") and the local GRID data (`docs/DATA_POLICY.md`).
 

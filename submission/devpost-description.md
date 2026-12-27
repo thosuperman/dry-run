@@ -12,7 +12,7 @@ Copy each section into the matching Devpost field. Every figure here is traceabl
 - Live demo: https://dryrun.hayaix.tech (synthetic data, no sign-in, works on desktop and mobile)
 - Real GRID data for judges: https://dryrun.hayaix.tech/judges/ (login in the testing instructions): Cloud9 GC's 2026 opponents and Cloud9's 2025 opponents
 - Repository: https://github.com/thosuperman/dry-run
-- Video: *(YouTube link after upload)*
+- Video: https://youtu.be/-bhbdf2QAM4
 - AI-powered workflow story (bonus): https://github.com/thosuperman/dry-run/blob/main/submission/ai-workflow-case-study.md
 
 ---

@@ -10,9 +10,9 @@ The public demo is the **static synthetic build** of the web app served by nginx
 | Instance | `dryrun-demo`, Ubuntu 24.04 LTS, tag `project=dry-run` |
 | Bundle | `micro_3_0`: 1 GB RAM, 2 vCPU, 40 GB SSD, 2 TB transfer per month |
 | Monthly cost | **USD 7.00** (Lightsail list price for `micro_3_0`, checked with `aws lightsail get-bundles` on 2026-11-22). The static IP is free while attached. |
-| Static IP | `dryrun-demo-ip` = `52.194.86.134` |
+| Static IP | `dryrun-demo-ip` |
 | SSH key pair | Lightsail key pair `dryrun-demo-key`; the private key is on the owner's machine only (`~/.ssh/dryrun-demo.pem`) |
-| DNS | Route 53 hosted zone `hayaix.tech`: one A record, `dryrun.hayaix.tech` → `52.194.86.134`, TTL 300. No other record was changed. |
+| DNS | Route 53 hosted zone `hayaix.tech`: one A record, `dryrun.hayaix.tech` → `dryrun-demo-ip`, TTL 300. No other record was changed. |
 | TLS | Let's Encrypt (`certbot certonly --webroot`), registered without an email address. `certbot.timer` renews twice a day; a deploy hook reloads nginx. The apex CAA record already allows `letsencrypt.org`. |
 | Web server | nginx 1.24 (Ubuntu package), HTTP/2, workers run as `www-data` |
 
@@ -71,7 +71,7 @@ Environment overrides: `DRYRUN_SSH` (default `ubuntu@dryrun.hayaix.tech`) and `D
 cd web && LIVE=1 npx playwright test e2e/live.spec.ts
 ```
 
-It runs the coach journey on the public URL: choose an opponent, draw, stress-test, inspect evidence and compare. It also checks the security headers, that local packs return 404, and that the console stays clean. `LIVE_IP=52.194.86.134` pins the host name to the server, which helps right after a DNS change; TLS is still fully verified.
+It runs the coach journey on the public URL: choose an opponent, draw, stress-test, inspect evidence and compare. It also checks the security headers, that local packs return 404, and that the console stays clean. `LIVE_IP=<server address>` pins the host name to the server, which helps right after a DNS change; TLS is still fully verified.
 
 ## Rebuild the server from scratch
 
@@ -87,10 +87,10 @@ A Lightsail snapshot is optional and not needed for recovery (snapshots are bill
 
 | Symptom | Check |
 |---|---|
-| Site down | `ssh -i ~/.ssh/dryrun-demo.pem ubuntu@52.194.86.134`, then `systemctl status nginx`, `sudo nginx -t`, `journalctl -u dryrun-health -n 20` |
+| Site down | `ssh -i ~/.ssh/dryrun-demo.pem ubuntu@dryrun.hayaix.tech`, then `systemctl status nginx`, `sudo nginx -t`, `journalctl -u dryrun-health -n 20` |
 | Certificate warning | `sudo certbot certificates`, `sudo certbot renew`, `systemctl list-timers certbot.timer` |
 | Wrong content | `readlink /srv/dryrun/current`, `ls -t /srv/dryrun/releases`, then `deploy/deploy.sh --rollback` |
-| DNS | `dig +short dryrun.hayaix.tech @1.1.1.1` should return `52.194.86.134` |
+| DNS | `dig +short dryrun.hayaix.tech @1.1.1.1` should return the address of `dryrun-demo-ip` |
 
 ## Stop paying for it
 

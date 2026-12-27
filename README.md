@@ -10,7 +10,7 @@ Built for the **Cloud9 x JetBrains: Sky's The Limit 2026** hackathon, Category 1
 
 ![Stress-test result](submission/screenshots/03-stress-test-result.png)
 
-**Demo video (2:38):** [`submission/demo-video.mp4`](submission/demo-video.mp4) · captions [`demo-video.srt`](submission/demo-video.srt) · YouTube link added at submission.
+**Demo video (2:38):** [`submission/demo-video.mp4`](submission/demo-video.mp4) · captions [`demo-video.srt`](submission/demo-video.srt) · The version shown to judges, with real match data, is on [YouTube](https://youtu.be/-bhbdf2QAM4) (2:54).
 
 ## Why
 
